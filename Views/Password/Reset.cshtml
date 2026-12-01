@@ -1,0 +1,24 @@
+@model ResetVm
+@{ ViewData["Title"] = "Choose a new password"; }
+<section class="scene authscene" data-px>
+  <partial name="_SceneBg" />
+  <div class="glow"></div>
+  <div class="content">
+    <div class="auth-copy">
+      <span class="eyebrow">ALMOST DONE</span>
+      <h1 class="words"><span style="--w:0">Choose</span> <span style="--w:1">a</span> <span style="--w:2">new</span> <span style="--w:3"><em>password.</em></span></h1>
+      <p class="lead-fc">Use at least 8 characters with upper and lower case letters, a number and a symbol.</p>
+    </div>
+    <form class="auth-form glass" method="post" asp-action="Reset" data-progress>
+      <h2 class="fx" style="--i:0">New password</h2>
+      <div class="formprog fx" style="--i:1" aria-hidden="true"><i></i></div>
+      <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
+      <input type="hidden" asp-for="UserId" /><input type="hidden" asp-for="Token" />
+      <div class="fx" style="--i:2"><label asp-for="Password"></label><div class="pw"><input asp-for="Password" class="form-control" autocomplete="new-password" /><button type="button" data-pw aria-label="Show or hide password">👁️</button></div>
+        <div class="meter"><i></i></div><small id="pwHint" class="text-muted">Too weak</small><span asp-validation-for="Password" class="text-danger small d-block"></span></div>
+      <div class="fx mt-3" style="--i:3"><label asp-for="ConfirmPassword"></label><input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" /><small id="matchHint"></small><span asp-validation-for="ConfirmPassword" class="text-danger small d-block"></span></div>
+      <button class="btn-fc shine w-100 mt-4 fx" style="--i:4">SAVE NEW PASSWORD</button>
+    </form>
+  </div>
+</section>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

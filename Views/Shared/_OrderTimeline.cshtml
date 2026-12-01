@@ -1,31 +1,36 @@
 @model Order
 @{
   var o = Model; var lg = o.Logistics;
-  var ended = o.Status == OrderStatus.Rejected || o.Status == OrderStatus.Cancelled;
+  var ended = o.Status == OrderStatus.Rejected || o.Status == OrderStatus.Cancelled || o.Status == OrderStatus.Expired;
+  var shipped = lg != null && (lg.BookingStatus == BookingStatus.PickedUp || lg.BookingStatus == BookingStatus.InTransit || lg.BookingStatus == BookingStatus.Delivered);
   var st = new string[4]; var sub = new string[4];
-  var ic = new[] { "📝", "🚚", "✅", "🎉" };
-  var nm = new[] { "Order placed", "Transport", "Farmer accepted", "Completed" };
+  var ic = new[] { "📝", "✅", "🚚", "🎉" }; var nm = new[] { "Order placed", "Farmer accepts", "Transport arranged", "Completed" };
   st[0] = "done"; sub[0] = o.CreatedAt.ToString("dd MMM, HH:mm");
-  if (lg == null) { st[1] = ended ? "wait" : "load"; sub[1] = ended ? "No booking" : "Arranging…"; }
-  else if (lg.BookingStatus == BookingStatus.Cancelled) { st[1] = "bad"; sub[1] = "Booking cancelled"; ic[1] = "🚫"; }
-  else if (lg.BookingStatus == BookingStatus.PendingAssignment) { st[1] = "warn"; sub[1] = "Awaiting partner"; }
-  else { st[1] = "done"; sub[1] = lg.Partner != null ? lg.Partner.PartnerName : lg.BookingStatus.ToString(); }
-  if (o.Status == OrderStatus.Accepted || o.Status == OrderStatus.Completed) { st[2] = "done"; sub[2] = "Order confirmed"; }
-  else if (ended) { st[2] = "bad"; nm[2] = o.Status == OrderStatus.Rejected ? "Rejected" : "Cancelled"; ic[2] = o.Status == OrderStatus.Rejected ? "❌" : "🚫"; sub[2] = "Stock released"; }
-  else { st[2] = "wait"; sub[2] = "Awaiting farmer"; }
+  if (o.Status == OrderStatus.Placed) { st[1] = "now"; sub[1] = "Reply due " + o.CreatedAt.AddHours(24).ToString("dd MMM HH:mm"); }
+  else if (o.Status == OrderStatus.Rejected || (o.Status == OrderStatus.Cancelled && lg == null)) { st[1] = "bad"; nm[1] = o.Status == OrderStatus.Rejected ? "Declined" : "Cancelled"; ic[1] = o.Status == OrderStatus.Rejected ? "❌" : "🚫"; sub[1] = "No transport booked"; }
+  else if (o.Status == OrderStatus.Expired) { st[1] = "bad"; nm[1] = "No reply"; ic[1] = "⌛"; sub[1] = "Expired after 24 hours"; }
+  else { st[1] = "done"; sub[1] = "Confirmed"; }
+  if (o.Status == OrderStatus.Accepted || o.Status == OrderStatus.Completed || (o.Status == OrderStatus.Cancelled && lg != null))
+  {
+    if (o.Status == OrderStatus.Cancelled) { st[2] = "bad"; nm[2] = "Cancelled"; ic[2] = "🚫"; sub[2] = "Booking cancelled"; }
+    else if (lg == null) { st[2] = "load"; sub[2] = "Arranging…"; }
+    else if (lg.BookingStatus == BookingStatus.PendingAssignment) { st[2] = "warn"; sub[2] = "Finding a vehicle"; }
+    else if (shipped) { st[2] = "done"; sub[2] = "On the way"; }
+    else { st[2] = "done"; sub[2] = lg.Partner != null ? lg.Partner.PartnerName : "Farmer delivers"; }
+  }
+  else { st[2] = "wait"; sub[2] = ended ? "Not needed" : "After farmer accepts"; }
   if (o.Status == OrderStatus.Completed) { st[3] = "done"; sub[3] = o.CompletedAt.HasValue ? o.CompletedAt.Value.ToString("dd MMM, HH:mm") : "Done"; }
+  else if (o.Status == OrderStatus.Accepted && shipped) { st[3] = "now"; sub[3] = "Buyer confirms receipt"; }
   else { st[3] = "wait"; sub[3] = ended ? "—" : "Pending"; }
-  var now = -1; var far = 0;
-  for (var a = 0; a < 4; a++) { if (st[a] != "done" && now < 0) now = a; }
-  for (var b = 0; b < 4; b++) { if (st[b] == "done") far = b; }
-  if (ended) now = 2;
+  var cur = -1; var far = 0;
+  for (var a = 0; a < 4; a++) { if (cur < 0 && (st[a] == "now" || st[a] == "load" || st[a] == "warn" || st[a] == "bad")) cur = a; if (st[a] == "done") far = a; }
 }
 <div class="otlw" style="--p:@(far * 100 / 3)%">
   <div class="otl-track" aria-hidden="true"><i></i><b></b></div>
-  <ol class="otl" aria-label="Order @o.OrderNo: @o.Status">
+  <ol class="otl" aria-label="Order @o.OrderNo: @UiText.Status(o.Status)">
     @for (var k = 0; k < 4; k++)
     {
-      <li class="nd @st[k] @(k == now ? "now" : "")" style="--k:@k" @(k == now ? Html.Raw("aria-current=\"step\"") : null)>
+      <li class="nd @st[k] @(k == cur ? "now" : "")" style="--k:@k" @(k == cur ? Html.Raw("aria-current=\"step\"") : null)>
         <div class="dot">@if (st[k] == "load") { <span class="spin"></span> } else { <span>@ic[k]</span> }</div>
         <b>@nm[k]</b><small>@sub[k]</small>
       </li>

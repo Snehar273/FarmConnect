@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 namespace FarmConnect.Models;
 
 public enum ListingStatus { Active, Inactive, SoldOut }
-public enum OrderStatus { Placed, Accepted, Rejected, Completed, Cancelled }
+public enum OrderStatus { Placed, Accepted, Rejected, Completed, Cancelled, Expired }
 public enum BookingStatus { PendingAssignment, Assigned, Confirmed, PickedUp, InTransit, Delivered, Failed, Cancelled }
 public enum OutboxStatus { Pending, Processing, Processed, Failed }
 
@@ -52,6 +52,12 @@ public class Listing
     [Required, StringLength(80)] public string Location { get; set; }
     public ListingStatus Status { get; set; } = ListingStatus.Active;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
+
+    public bool IsBiddingEnabled { get; set; }  //m3
+    public decimal? StartingBidPrice { get; set; }
+    public decimal? MinimumBidPrice { get; set; }
+    public DateTime? BiddingStartAt { get; set; }   // UTC
+    public DateTime? BiddingEndAt { get; set; }     // UTC
 }
 public class Order
 {
@@ -67,6 +73,7 @@ public class Order
     public decimal TotalAmount { get; set; }
     public List<OrderItem> Items { get; set; } = new();
     public LogisticsBooking Logistics { get; set; }
+    [StringLength(300)] public string StatusNote { get; set; }   // reason shown to the other person
 }
 public class OrderItem
 {

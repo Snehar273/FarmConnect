@@ -1,6 +1,9 @@
 
 @model List<LogisticsBooking>
+
 @using System.Globalization
+@using System.Text.Encodings.Web
+@using Microsoft.AspNetCore.Html
 @using FarmConnect.Models
 
 @{
@@ -8,136 +11,72 @@
 
     var inv = CultureInfo.InvariantCulture;
 
-    var partners = (List<LogisticsPartner>)ViewBag.Partners;
-    var outbox = (List<OutboxEvent>)ViewBag.Outbox;
-    var oc = (Dictionary<string, int>)ViewBag.OutCounts;
+    var bookings = Model ?? new List<LogisticsBooking>();
+    var partners = ViewBag.Partners as List<LogisticsPartner> ?? new List<LogisticsPartner>();
+    var outbox = ViewBag.Outbox as List<OutboxEvent> ?? new List<OutboxEvent>();
+    var oc = ViewBag.OutCounts as Dictionary<string, int> ?? new Dictionary<string, int>();
 
-    int Oc(string k)
-    {
-        return oc.ContainsKey(k) ? oc[k] : 0;
-    }
+    int Oc(string k) => oc.TryGetValue(k, out var count) ? count : 0;
 
-    // FIX: Calculate the number of available transport partners.
-    int avail = partners.Count(p => p.IsAvailable && p.Status == "Active");
+    int assigned = bookings.Count(x => x.BookingStatus == BookingStatus.Assigned);
+    int pend = bookings.Count(x => x.BookingStatus == BookingStatus.PendingAssignment);
+    int canc = bookings.Count(x => x.BookingStatus == BookingStatus.Cancelled);
 
-    int assigned = Model.Count(x => x.BookingStatus == BookingStatus.Assigned);
-    int pend = Model.Count(x => x.BookingStatus == BookingStatus.PendingAssignment);
-    int canc = Model.Count(x => x.BookingStatus == BookingStatus.Cancelled);
-
-    decimal cost = Model
+    decimal cost = bookings
         .Where(x => x.BookingStatus == BookingStatus.Assigned)
         .Sum(x => x.EstimatedCost ?? 0m);
 
-    decimal kg = Model
+    decimal kg = bookings
         .Where(x => x.BookingStatus != BookingStatus.Cancelled)
         .Sum(x => x.QuantityKg ?? 0m);
 
-    int cover = (assigned + pend) == 0
-        ? 100
-        : assigned * 100 / (assigned + pend);
+    int cover = assigned + pend == 0 ? 100 : assigned * 100 / (assigned + pend);
 
-    var city = new Dictionary<string, int[]>
+    var avail = partners.Count(p => p.IsAvailable && p.Status == "Active");
+
+    string Sh(string s)
     {
-        ["Coimbatore"] = new[] { 96, 355 },
-        ["Tiruppur"] = new[] { 229, 316 },
-        ["Erode"] = new[] { 362, 236 },
-        ["Salem"] = new[] { 512, 124 },
-        ["Namakkal"] = new[] { 520, 278 }
-    };
+        if (string.IsNullOrWhiteSpace(s))
+            return "Unknown";
 
-    string Key(string place)
-    {
-        if (string.IsNullOrWhiteSpace(place))
-            return null;
-
-        foreach (var kv in city)
-        {
-            if (place.Contains(kv.Key, StringComparison.OrdinalIgnoreCase))
-                return kv.Key;
-        }
-
-        return null;
+        s = s.Trim();
+        return s.Length > 16 ? s.Substring(0, 16) + "…" : s;
     }
 
-    string N(double v)
+    string F(double v) => v.ToString("0.#", inv);
+
+    // Safely generate SVG text elements without Razor interpreting <text> as its special tag.
+    IHtmlContent SvgText(string attributes, string content)
     {
-        return v.ToString("0.#", inv);
+        var html = new HtmlContentBuilder();
+        html.AppendHtml("<text " + attributes + ">");
+        html.Append(content);
+        html.AppendHtml("</text>");
+        return html;
     }
 
-    var routes = new List<(string id, string cls, string path)>();
-    var touch = new Dictionary<string, int>();
-    var ri = 0;
-
-    foreach (var bk in Model.Take(40))
-    {
-        var a = Key(bk.PickupLocation);
-        var z = Key(bk.DeliveryLocation);
-
-        if (a == null || z == null)
-            continue;
-
-        var cls = bk.BookingStatus == BookingStatus.Cancelled
-            ? "off"
-            : bk.BookingStatus == BookingStatus.PendingAssignment
-                ? "pend"
-                : "ok";
-
-        double x1 = city[a][0];
-        double y1 = city[a][1];
-        double x2 = city[z][0];
-        double y2 = city[z][1];
-
-        string path;
-
-        if (a == z)
-        {
-            var rad = 22 + (ri % 3) * 7;
-
-            path = "M" + N(x1) + " " + N(y1 - rad)
-                + " a " + N(rad) + " " + N(rad)
-                + " 0 1 1 -0.1 0";
-        }
-        else
-        {
-            var dx = x2 - x1;
-            var dy = y2 - y1;
-            var len = Math.Sqrt(dx * dx + dy * dy);
-            var off = (26 + (ri % 3) * 14) * (ri % 2 == 0 ? 1 : -1);
-
-            path = "M" + N(x1) + " " + N(y1)
-                + " Q" + N((x1 + x2) / 2 + (-dy / len) * off)
-                + " " + N((y1 + y2) / 2 + (dx / len) * off)
-                + " " + N(x2) + " " + N(y2);
-        }
-
-        routes.Add(("b" + bk.BookingId, cls, path));
-
-        if (bk.BookingStatus != BookingStatus.Cancelled)
-        {
-            touch[a] = (touch.ContainsKey(a) ? touch[a] : 0) + 1;
-            touch[z] = (touch.ContainsKey(z) ? touch[z] : 0) + 1;
-        }
-
-        ri++;
-    }
-
-    var st = Model
-        .GroupBy(x => x.BookingStatus)
-        .Select(g => new
-        {
-            k = g.Key.ToString(),
-            n = g.Count()
-        })
+    var shown = bookings
+        .Where(b => b.BookingStatus != BookingStatus.Cancelled)
+        .Take(12)
         .ToList();
 
-    var byP = Model
+    var froms = shown.Select(b => Sh(b.PickupLocation)).Distinct().ToList();
+    var tos = shown.Select(b => Sh(b.DeliveryLocation)).Distinct().ToList();
+
+    int rows = Math.Max(1, Math.Max(froms.Count, tos.Count));
+    int H = rows * 64 + 60;
+
+    double Yf(int i, int n) => 56 + (rows - n) * 32 + i * 64;
+
+    var st = bookings
+        .GroupBy(x => x.BookingStatus)
+        .Select(g => new { k = g.Key.ToString(), n = g.Count() })
+        .ToList();
+
+    var byP = bookings
         .Where(x => x.BookingStatus == BookingStatus.Assigned && x.Partner != null)
         .GroupBy(x => x.Partner.PartnerName)
-        .Select(g => new
-        {
-            k = g.Key,
-            v = g.Sum(x => x.EstimatedCost ?? 0m)
-        })
+        .Select(g => new { k = g.Key, v = g.Sum(x => x.EstimatedCost ?? 0m) })
         .OrderByDescending(x => x.v)
         .ToList();
 
@@ -164,20 +103,14 @@
     });
 }
 
-<link rel="stylesheet" href="~/css/pages.css" asp-append-version="true" />
-<link rel="stylesheet" href="~/css/viz.css" asp-append-version="true" />
-
 <div class="livebar reveal">
     <span class="small text-muted">
-        Bookings are created automatically after an
-        <code>OrderPlaced</code> event. Partners are demo records.
-        No real vehicle is dispatched.
+        Bookings are created automatically after the farmer accepts an order
+        <code>OrderPlaced</code> event. Partners are demo records and no real vehicle is dispatched.
     </span>
 
     <form method="post" asp-action="Rematch" class="ms-auto">
-        <button type="submit" class="btn-fc">
-            🔄 RE-MATCH PENDING BOOKINGS
-        </button>
+        <button class="btn-fc">🔄 RE-MATCH PENDING BOOKINGS</button>
     </form>
 </div>
 
@@ -186,7 +119,7 @@
     <div class="kcard reveal" data-tilt style="--c:var(--p2)">
         <span class="orb">🚚</span>
         <small>Bookings</small>
-        <b data-count="@Model.Count">0</b>
+        <b data-count="@bookings.Count">0</b>
         <span class="sub">@canc cancelled</span>
         <i class="kline"></i>
     </div>
@@ -203,7 +136,7 @@
         <span class="orb">🕒</span>
         <small>Awaiting partner</small>
         <b data-count="@pend">0</b>
-        <span class="sub">use Re-match or assign below</span>
+        <span class="sub">Use Re-match or assign below</span>
         <i class="kline"></i>
     </div>
 
@@ -211,7 +144,7 @@
         <span class="orb">💸</span>
         <small>Estimated cost</small>
         <b data-count="@cost.ToString(inv)" data-dec="0" data-pre="₹">₹0</b>
-        <span class="sub">estimates only</span>
+        <span class="sub">Estimates only</span>
         <i class="kline"></i>
     </div>
 
@@ -219,7 +152,7 @@
         <span class="orb">⚖️</span>
         <small>Load to move</small>
         <b data-count="@kg.ToString(inv)" data-dec="0">0</b>
-        <span class="sub">kg, excl. cancelled</span>
+        <span class="sub">kg, excluding cancelled</span>
         <i class="kline"></i>
     </div>
 
@@ -227,63 +160,149 @@
 
 <div class="dg">
 
-    <div class="cb c7 reveal">
-        <h3>Route map</h3>
+    <div class="cb c8 reveal rfbox">
+        <h3>Where produce is moving</h3>
+
         <p class="cap">
-            Schematic, not to scale. Hover a booking below to highlight its route.
+            Left: where it is picked up. Right: where it is delivered.
+            A moving truck means a partner is assigned.
+            A pulsing ⏳ means the booking is waiting for a partner.
+            Thicker lines carry more kg.
         </p>
 
-        <div class="mapbox">
-            <svg class="tnmap"
-                 viewBox="0 0 620 430"
+        @if (shown.Any())
+        {
+            <svg class="rflow"
+                 viewBox="0 0 720 @H"
                  role="img"
-                 aria-label="Schematic map of booked transport routes">
+                 aria-label="Transport routes from pickup places to delivery places">
 
-                <rect class="mapbg" width="620" height="430" rx="22" />
+                @SvgText("x=\"150\" y=\"22\" text-anchor=\"middle\" class=\"rf-h\"", "PICKED UP FROM")
+                @SvgText("x=\"570\" y=\"22\" text-anchor=\"middle\" class=\"rf-h\"", "DELIVERED TO")
 
-                <ellipse class="cont" cx="300" cy="230" rx="260" ry="170" />
-                <ellipse class="cont" cx="300" cy="230" rx="190" ry="120" />
-                <ellipse class="cont" cx="300" cy="230" rx="110" ry="70" />
-
-                @foreach (var rt in routes)
+                @for (var i = 0; i < shown.Count; i++)
                 {
-                    <path class="rt @rt.cls"
-                          data-rt="@rt.id"
-                          d="@rt.path" />
-                }
+                    var b = shown[i];
 
-                @foreach (var kv in city)
-                {
-                    <g>
-                        <circle class="pu" cx="@kv.Value[0]" cy="@kv.Value[1]" r="9" />
-                        <circle class="c0" cx="@kv.Value[0]" cy="@kv.Value[1]" r="9" />
+                    var a = froms.IndexOf(Sh(b.PickupLocation));
+                    var z = tos.IndexOf(Sh(b.DeliveryLocation));
+
+                    double y1 = Yf(a, froms.Count);
+                    double y2 = Yf(z, tos.Count);
+
+                    var d = "M150 " + F(y1) +
+                            " C340 " + F(y1) +
+                            " 380 " + F(y2) +
+                            " 570 " + F(y2);
+
+                    var w = Math.Min(9.0, Math.Max(2.5, 2 + (double)(b.QuantityKg ?? 0m) / 150.0));
+                    var ok = b.BookingStatus == BookingStatus.Assigned;
+
+                    <g class="rf-r @(ok ? "ok" : "pend")" data-rt="b@b.BookingId">
+
+                        <path class="rf-bg"
+                              d="@d"
+                              style="stroke-width:@F(w + 5)">
+                        </path>
+
+                        <path class="rf-p"
+                              id="rp@(i)"
+                              d="@d"
+                              pathLength="1"
+                              style="stroke-width:@F(w)">
+
+                            <title>
+                                @b.Order?.OrderNo:
+                                @b.PickupLocation to @b.DeliveryLocation,
+                                @(b.QuantityKg.HasValue
+                                    ? b.QuantityKg.Value.ToString("0.##")
+                                    : "?") kg
+                            </title>
+
+                        </path>
+
+                        @if (ok)
+                        {
+                            <g class="rf-t">
+                                <animateMotion dur="@(5 + i % 4)s"
+                                               begin="@(i * 500)ms"
+                                               repeatCount="indefinite">
+                                    <mpath href="#rp@(i)"></mpath>
+                                </animateMotion>
+
+                                <text transform="scale(-1,1)"
+                                      y="7"
+                                      font-size="22"
+                                      text-anchor="middle">🚚</text>
+                            </g>
+                        }
+                        else
+                        {
+                            @SvgText(
+                                "class=\"rf-w\" x=\"360\" y=\"" + F((y1 + y2) / 2 + 6) + "\" text-anchor=\"middle\" font-size=\"22\"",
+                                "⏳")
+                        }
+
                     </g>
                 }
+
+                @for (var i = 0; i < froms.Count; i++)
+                {
+                    var y = Yf(i, froms.Count);
+                    var n = shown.Count(b => Sh(b.PickupLocation) == froms[i]);
+
+                    <g class="rf-n">
+                        <circle class="rf-pulse" cx="150" cy="@F(y)" r="15"></circle>
+                        <circle class="rf-c" cx="150" cy="@F(y)" r="15"></circle>
+
+                        @SvgText(
+                            "class=\"rf-cnt\" x=\"150\" y=\"" + F(y + 4) + "\" text-anchor=\"middle\"",
+                            n.ToString())
+
+                        @SvgText(
+                            "class=\"rf-l\" x=\"128\" y=\"" + F(y + 4) + "\" text-anchor=\"end\"",
+                            froms[i])
+                    </g>
+                }
+
+                @for (var i = 0; i < tos.Count; i++)
+                {
+                    var y = Yf(i, tos.Count);
+                    var n = shown.Count(b => Sh(b.DeliveryLocation) == tos[i]);
+
+                    <g class="rf-n">
+                        <circle class="rf-pulse" cx="570" cy="@F(y)" r="15"></circle>
+                        <circle class="rf-c" cx="570" cy="@F(y)" r="15"></circle>
+
+                        @SvgText(
+                            "class=\"rf-cnt\" x=\"570\" y=\"" + F(y + 4) + "\" text-anchor=\"middle\"",
+                            n.ToString())
+
+                        @SvgText(
+                            "class=\"rf-l\" x=\"592\" y=\"" + F(y + 4) + "\"",
+                            tos[i])
+                    </g>
+                }
+
             </svg>
 
-            @foreach (var kv in city)
-            {
-                <span class="cl"
-                      style="left:@((kv.Value[0] / 620.0 * 100).ToString("0.#", inv))%;top:@((kv.Value[1] / 430.0 * 100).ToString("0.#", inv))%">
+            <div class="maplegend">
+                <span class="ok"><i></i>Partner assigned</span>
+                <span class="pend"><i></i>Waiting for a partner</span>
+                <span>The number in a circle is how many bookings use that place.</span>
+            </div>
+        }
+        else
+        {
+            <div class="allgood">
+                <span>🗺️</span>
+                <p>No active routes yet. Place an order as a buyer and its route appears here.</p>
+            </div>
+        }
 
-                    <b>@kv.Key</b>
-
-                    @if (touch.ContainsKey(kv.Key))
-                    {
-                        <i>@touch[kv.Key]</i>
-                    }
-                </span>
-            }
-        </div>
-
-        <div class="maplegend">
-            <span class="ok"><i></i>Assigned</span>
-            <span class="pend"><i></i>Awaiting partner</span>
-            <span class="off"><i></i>Cancelled</span>
-        </div>
     </div>
 
-    <div class="cb c5 reveal">
+    <div class="cb c4 reveal">
         <h3>Booking status</h3>
         <p class="cap">How your bookings are split.</p>
 
@@ -298,13 +317,16 @@
                  role="img"
                  aria-label="Partner coverage @cover percent">
 
-                <circle class="bg" cx="60" cy="60" r="50" />
-                <circle class="fg" cx="60" cy="60" r="50" pathLength="100" />
-                <text x="60" y="68" text-anchor="middle">@cover%</text>
+                <circle class="bg" cx="60" cy="60" r="50"></circle>
+                <circle class="fg" cx="60" cy="60" r="50" pathLength="100"></circle>
+
+                @SvgText("x=\"60\" y=\"68\" text-anchor=\"middle\"", cover + "%")
+
             </svg>
 
             <div class="small text-muted">
-                <b>Partner coverage</b><br />
+                <b>Partner coverage</b>
+                <br />
                 Active bookings that already have a partner.
             </div>
         </div>
@@ -312,9 +334,7 @@
 
     <div class="cb c12 reveal">
         <h3>Estimated cost by partner</h3>
-        <p class="cap">
-            Sum of estimated transport cost for assigned bookings (₹).
-        </p>
+        <p class="cap">Sum of estimated transport cost for assigned bookings (₹).</p>
 
         <div class="cv">
             <canvas id="cCost" role="img" aria-label="Estimated cost by partner"></canvas>
@@ -328,6 +348,7 @@
 <div data-filter class="reveal">
 
     <div class="fbar">
+
         <div class="fs">
             <span aria-hidden="true">🔍</span>
             <input type="search"
@@ -337,7 +358,7 @@
 
         <div class="fchips" role="group" aria-label="Filter bookings">
             <button type="button" class="on" data-f="all">
-                All <b>@Model.Count</b>
+                All <b>@bookings.Count</b>
             </button>
 
             <button type="button" data-f="pending">
@@ -352,11 +373,12 @@
                 Cancelled <b>@canc</b>
             </button>
         </div>
+
     </div>
 
     <div class="bks">
 
-        @foreach (var b in Model)
+        @foreach (var b in bookings)
         {
             var key = b.BookingStatus == BookingStatus.PendingAssignment
                 ? "pending"
@@ -370,7 +392,7 @@
                      tabindex="0">
 
                 <div class="bk-h">
-                    <b>@b.Order.OrderNo</b>
+                    <b>@(b.Order?.OrderNo ?? "Order unavailable")</b>
 
                     <span class="st @(key == "assigned" ? "st-Accepted" : key == "pending" ? "st-Placed" : "st-Rejected")">
                         @b.BookingStatus
@@ -394,9 +416,7 @@
                         ? b.QuantityKg.Value.ToString("0.##") + " kg"
                         : "Quantity n/a")
                     ·
-                    @(b.Partner != null
-                        ? b.Partner.PartnerName
-                        : "No partner yet")
+                    @(b.Partner != null ? b.Partner.PartnerName : "No partner yet")
                 </div>
 
                 @if (!string.IsNullOrEmpty(b.Note))
@@ -423,21 +443,22 @@
                                     @p.PartnerName
                                 </option>
                             }
+
                         </select>
 
-                        <button type="submit" class="btn-sm-fc">
-                            @(b.BookingStatus == BookingStatus.Assigned
-                                ? "Reassign"
-                                : "Assign")
+                        <button class="btn-sm-fc">
+                            @(b.BookingStatus == BookingStatus.Assigned ? "Reassign" : "Assign")
                         </button>
+
                     </form>
                 }
+
             </article>
         }
 
     </div>
 
-    @if (!Model.Any())
+    @if (!bookings.Any())
     {
         <div class="emptyx">
             <span>🚚</span>
@@ -446,9 +467,7 @@
         </div>
     }
 
-    <p class="fnone text-muted" hidden>
-        No bookings match your search.
-    </p>
+    <p class="fnone text-muted" hidden>No bookings match your search.</p>
 
 </div>
 
@@ -458,7 +477,7 @@
 
     @foreach (var p in partners)
     {
-        var mine = Model
+        var mine = bookings
             .Where(x => x.LogisticsPartnerId == p.LogisticsPartnerId &&
                         x.BookingStatus == BookingStatus.Assigned)
             .ToList();
@@ -476,6 +495,7 @@
         <article class="pc reveal @(on ? "" : "offp")">
 
             <div class="pc-h">
+
                 <span class="ve">🚚</span>
 
                 <div>
@@ -487,15 +507,15 @@
                       asp-action="TogglePartner"
                       asp-route-id="@p.LogisticsPartnerId">
 
-                    <button type="submit"
-                            class="swt @(on ? "on" : "")"
+                    <button class="swt @(on ? "on" : "")"
                             role="switch"
                             aria-checked="@(on ? "true" : "false")"
                             aria-label="Availability for @p.PartnerName">
-
                         <i></i>
                     </button>
+
                 </form>
+
             </div>
 
             <div class="pc-c">
@@ -503,8 +523,7 @@
                 <div>
                     @foreach (var c in (p.PickupAreas ?? "").Split(
                         ',',
-                        StringSplitOptions.RemoveEmptyEntries |
-                        StringSplitOptions.TrimEntries))
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                     {
                         <span class="chip2">@c</span>
                     }
@@ -516,15 +535,14 @@
                 <div>
                     @foreach (var c in (p.DeliveryAreas ?? "").Split(
                         ',',
-                        StringSplitOptions.RemoveEmptyEntries |
-                        StringSplitOptions.TrimEntries))
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                     {
                         <span class="chip2">@c</span>
                     }
                 </div>
             </div>
 
-            <div class="lab small mt-2 d-flex justify-content-between">
+            <div class="small mt-2 d-flex justify-content-between">
                 <span>Heaviest booking vs capacity</span>
                 <b>@heavy.ToString("0.##") / @p.CapacityKg.ToString("0") kg</b>
             </div>
@@ -575,8 +593,6 @@
 
     </div>
 
-    <h3 class="fs-5">Latest events</h3>
-
     <ol class="tline">
 
         @for (var i = 0; i < outbox.Count; i++)
@@ -593,20 +609,18 @@
 
                 <b>@e.EventType</b>
 
-                <span class="st @(e.Status == OutboxStatus.Processed
-                    ? "st-Accepted"
-                    : e.Status == OutboxStatus.Failed
-                        ? "st-Rejected"
-                        : "st-Placed")">
+                <span class="st @(e.Status == OutboxStatus.Processed ? "st-Accepted" : e.Status == OutboxStatus.Failed ? "st-Rejected" : "st-Placed")">
                     @e.Status
                 </span>
 
                 <div class="small text-muted">
                     @e.CreatedAt.ToString("dd MMM HH:mm:ss")
                     · retries @e.RetryCount
+
                     @(e.ProcessedAt.HasValue
                         ? " · done " + e.ProcessedAt.Value.ToString("HH:mm:ss")
                         : "")
+
                     @(string.IsNullOrEmpty(e.ErrorMessage)
                         ? ""
                         : " · " + e.ErrorMessage)
@@ -636,4 +650,5 @@
     <script>
         fcViz(@Html.Raw(cfg));
     </script>
+
 }

@@ -41,6 +41,51 @@ BEGIN
   CREATE INDEX IX_OutboxEvents_Status_CreatedAt ON dbo.OutboxEvents(Status, CreatedAt);
 END";
 
+//m3
+    const string M3Sql = @"
+IF COL_LENGTH('dbo.Listings','IsBiddingEnabled') IS NULL ALTER TABLE dbo.Listings ADD IsBiddingEnabled bit NOT NULL CONSTRAINT DF_Listings_IsBiddingEnabled DEFAULT 0;
+IF COL_LENGTH('dbo.Listings','StartingBidPrice') IS NULL ALTER TABLE dbo.Listings ADD StartingBidPrice decimal(18,2) NULL;
+IF COL_LENGTH('dbo.Listings','MinimumBidPrice') IS NULL ALTER TABLE dbo.Listings ADD MinimumBidPrice decimal(18,2) NULL;
+IF COL_LENGTH('dbo.Listings','BiddingStartAt') IS NULL ALTER TABLE dbo.Listings ADD BiddingStartAt datetime2 NULL;
+IF COL_LENGTH('dbo.Listings','BiddingEndAt') IS NULL ALTER TABLE dbo.Listings ADD BiddingEndAt datetime2 NULL;
+
+IF OBJECT_ID(N'dbo.Bids', N'U') IS NULL
+BEGIN
+  CREATE TABLE dbo.Bids(
+    BidId int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Bids PRIMARY KEY,
+    ListingId int NOT NULL CONSTRAINT FK_Bids_Listings FOREIGN KEY REFERENCES dbo.Listings(Id),
+    BuyerId nvarchar(450) NOT NULL CONSTRAINT FK_Bids_Users FOREIGN KEY REFERENCES dbo.AspNetUsers(Id),
+    BidAmount decimal(18,2) NOT NULL CONSTRAINT CK_Bids_Amount CHECK (BidAmount > 0),
+    RequestedQuantity decimal(18,2) NOT NULL CONSTRAINT CK_Bids_Qty CHECK (RequestedQuantity > 0),
+    BidStatus nvarchar(20) NOT NULL,
+    OrderId int NULL CONSTRAINT FK_Bids_Orders FOREIGN KEY REFERENCES dbo.Orders(Id),
+    CreatedAt datetime2 NOT NULL, UpdatedAt datetime2 NOT NULL);
+  CREATE INDEX IX_Bids_ListingId_BidStatus ON dbo.Bids(ListingId, BidStatus);
+  CREATE UNIQUE INDEX IX_Bids_OrderId ON dbo.Bids(OrderId) WHERE OrderId IS NOT NULL;
+  CREATE UNIQUE INDEX IX_Bids_ListingId_BuyerId ON dbo.Bids(ListingId, BuyerId) WHERE BidStatus = N'Pending';
+END
+
+IF OBJECT_ID(N'dbo.Notifications', N'U') IS NULL
+BEGIN
+  CREATE TABLE dbo.Notifications(
+    Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Notifications PRIMARY KEY,
+    UserId nvarchar(450) NOT NULL, Message nvarchar(300) NOT NULL, Link nvarchar(200) NULL,
+    IsRead bit NOT NULL, CreatedAt datetime2 NOT NULL);
+  CREATE INDEX IX_Notifications_UserId_IsRead ON dbo.Notifications(UserId, IsRead);
+END
+
+IF OBJECT_ID(N'dbo.AuditLogs', N'U') IS NULL
+BEGIN
+  CREATE TABLE dbo.AuditLogs(
+    Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_AuditLogs PRIMARY KEY,
+    At datetime2 NOT NULL, ActorId nvarchar(450) NULL, Action nvarchar(80) NOT NULL,
+    Entity nvarchar(60) NULL, EntityId nvarchar(60) NULL, Details nvarchar(300) NULL);
+  CREATE INDEX IX_AuditLogs_At ON dbo.AuditLogs(At);
+END";
+
+    const string M4Sql = @"IF COL_LENGTH('dbo.Orders','StatusNote') IS NULL ALTER TABLE dbo.Orders ADD StatusNote nvarchar(300) NULL;";
+
+
     public static async Task InitAsync(IServiceProvider sp, IConfiguration cfg)
     {
         var db = sp.GetRequiredService<ApplicationDbContext>();
@@ -48,6 +93,8 @@ END";
         if (db.Database.GetMigrations().Any()) await db.Database.MigrateAsync();
         else await db.Database.EnsureCreatedAsync();
         await db.Database.ExecuteSqlRawAsync(M2Sql);
+        await db.Database.ExecuteSqlRawAsync(M3Sql);  //m3
+        await db.Database.ExecuteSqlRawAsync(M4Sql);
         await db.Database.ExecuteSqlRawAsync(ViewSql);
 
         var um = sp.GetRequiredService<UserManager<ApplicationUser>>();

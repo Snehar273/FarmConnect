@@ -42,7 +42,12 @@ public interface IOrderService
     Task<List<Order>> GetBuyerOrdersAsync(string buyerId);
     Task<List<Order>> GetFarmerOrdersAsync(string farmerId);
     Task<List<Order>> GetAllOrdersAsync();
-    Task<StatusResult> UpdateStatusAsync(int orderId, string userId, bool isFarmer, OrderStatus status);
+    Task<StatusResult> UpdateStatusAsync(int orderId, string userId, bool isFarmer, OrderStatus status, string reason = null);
+    Task<StatusResult> HandoverAsync(int orderId, string farmerId);
+    Task<int> ExpireStaleAsync();
+
+//m3
+    Task<OrderResult> PlaceBidOrderAsync(string buyerId, int listingId, decimal quantity, decimal agreedPrice, Func<Order, Task<bool>> claim);
 }
 
 public interface ILogisticsService
@@ -53,6 +58,7 @@ public interface ILogisticsService
     Task<List<LogisticsPartner>> GetPartnersAsync();
     Task<bool> TogglePartnerAsync(int partnerId);
     Task<int> RematchPendingAsync();
+    Task<(bool Ok, string Message)> SelfDeliverAsync(int orderId, string farmerId);
 }
 
 public interface IPriceCacheService

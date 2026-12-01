@@ -44,8 +44,10 @@
             buyT = setInterval(step, 1500);
         };
         var go = function(i) {
-            tabs.forEach(function(b) { b.classList.remove('on');
-                b.setAttribute('aria-selected', 'false'); });
+            tabs.forEach(function(b) {
+                b.classList.remove('on');
+                b.setAttribute('aria-selected', 'false');
+            });
             void show.offsetWidth;
             tabs[i].classList.add('on');
             tabs[i].setAttribute('aria-selected', 'true');
@@ -111,14 +113,18 @@
             var d = reduce ? 0 : 750;
             steps.forEach(function(s, k) {
                 timers.push(setTimeout(function() {
-                    steps.forEach(function(x, j) { x.classList.toggle('done', j < k);
-                        x.classList.toggle('now', j === k); });
+                    steps.forEach(function(x, j) {
+                        x.classList.toggle('done', j < k);
+                        x.classList.toggle('now', j === k);
+                    });
                     if (k === 0) stock -= v;
                     if (k === 2) road.classList.add('go');
-                    if (k === steps.length - 1) timers.push(setTimeout(function() { s.classList.remove('now');
+                    if (k === steps.length - 1) timers.push(setTimeout(function() {
+                        s.classList.remove('now');
                         s.classList.add('done');
                         busy = false;
-                        upd(); }, reduce ? 0 : 700));
+                        upd();
+                    }, reduce ? 0 : 700));
                     upd();
                 }, k * d));
             });
@@ -143,8 +149,10 @@
         var tog = function() { if (!hover) c.classList.toggle('fl'); };
         c.addEventListener('click', tog);
         c.addEventListener('keydown', function(e) {
-            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault();
-                c.classList.toggle('fl'); }
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                c.classList.toggle('fl');
+            }
         });
     });
 
@@ -162,5 +170,111 @@
             });
             card.addEventListener('mouseleave', function() { lk.style.transform = ''; });
         });
+    }
+
+    // ---- FAQ accordion, search, category filter, and helpfulness vote
+    var faq = $('#faq2');
+    if (faq) {
+        var fqItems = $$('.fq', faq);
+        var fqSearch = $('#fqs', faq);
+        var fqCats = $$('.fq-cats button', faq);
+        var fqEmpty = $('.fq-empty', faq);
+        var fqAuto = $('.fq-auto', faq);
+        var curCat = 'all';
+        var autoTimer = null;
+        var autoPaused = false;
+        var autoIdx = 0;
+
+        var setOpen = function(article, open) {
+            var btn = $('.fq-q', article);
+            article.classList.toggle('open', open);
+            if (btn) btn.setAttribute('aria-expanded', String(open));
+        };
+
+        var stopAuto = function() {
+            clearInterval(autoTimer);
+            autoTimer = null;
+            if (!autoPaused) {
+                autoPaused = true;
+                if (fqAuto) {
+                    fqAuto.classList.add('paused');
+                    var labelEl = $('span', fqAuto) || fqAuto;
+                    if (labelEl === fqAuto) {
+                        fqAuto.innerHTML = '<i></i>Manual control active.';
+                    } else {
+                        labelEl.textContent = 'Manual control active.';
+                    }
+                }
+            }
+        };
+
+        var applyFaqFilter = function() {
+            var q = ((fqSearch && fqSearch.value) || '').trim().toLowerCase();
+            var shown = 0;
+            fqItems.forEach(function(art) {
+                var cat = art.getAttribute('data-c');
+                var matchCat = curCat === 'all' || cat === curCat;
+                var matchQ = !q || art.textContent.toLowerCase().indexOf(q) > -1;
+                var visible = matchCat && matchQ;
+                art.hidden = !visible;
+                if (visible) shown++;
+            });
+            if (fqEmpty) fqEmpty.hidden = shown > 0;
+        };
+
+        fqItems.forEach(function(art) {
+            var btn = $('.fq-q', art);
+            if (btn) {
+                btn.addEventListener('click', function() {
+                    var next = !art.classList.contains('open');
+                    setOpen(art, next);
+                    stopAuto();
+                });
+            }
+
+            $$('.vote button', art).forEach(function(vBtn) {
+                vBtn.addEventListener('click', function() {
+                    var dir = vBtn.getAttribute('data-v');
+                    var note = $('.vote em', art);
+                    $$('.vote button', art).forEach(function(b) {
+                        b.classList.toggle('picked', b === vBtn);
+                    });
+                    if (note) {
+                        note.textContent = dir === 'up' ?
+                            'Thanks for the feedback!' :
+                            'Got it—we will keep improving this.';
+                    }
+                    stopAuto();
+                });
+            });
+        });
+
+        fqCats.forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                curCat = btn.getAttribute('data-c') || 'all';
+                fqCats.forEach(function(b) { b.classList.toggle('on', b === btn); });
+                applyFaqFilter();
+                stopAuto();
+            });
+        });
+
+        if (fqSearch) {
+            fqSearch.addEventListener('input', function() {
+                applyFaqFilter();
+                stopAuto();
+            });
+        }
+
+        if (!reduce && fqItems.length) {
+            autoTimer = setInterval(function() {
+                if (autoPaused || document.hidden) return;
+                var visibleItems = fqItems.filter(function(a) { return !a.hidden; });
+                if (!visibleItems.length) return;
+                fqItems.forEach(function(a) { setOpen(a, false); });
+                var target = visibleItems[autoIdx % visibleItems.length];
+                setOpen(target, true);
+                autoIdx++;
+            }, 4500);
+        }
     }
 })();

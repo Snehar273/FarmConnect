@@ -1,0 +1,65 @@
+@model ProfileVm
+@{
+  ViewData["Title"] = "My profile"; var events = (List<AuditLog>)ViewBag.Events;
+  bool farmer = Model.Role == "Farmer", buyer = Model.Role == "Buyer";
+  var checks = new List<(string, bool)> { ("Name", !string.IsNullOrWhiteSpace(Model.FullName)), ("Mobile", !string.IsNullOrWhiteSpace(Model.Phone)), (farmer ? "City" : buyer ? "Delivery address" : "Contact", farmer || buyer ? !string.IsNullOrWhiteSpace(Model.Place) : true) };
+  if (farmer) checks.Add(("Farm name", !string.IsNullOrWhiteSpace(Model.FarmName)));
+  int pct = checks.Count(c => c.Item2) * 100 / checks.Count;
+  var initial = string.IsNullOrWhiteSpace(Model.FullName) ? "?" : Model.FullName.Substring(0, 1).ToUpper();
+  var roleTxt = farmer ? "🧑‍🌾 Farmer" : buyer ? "🛒 Buyer" : "🛡️ Admin";
+  string Ico(string a) => a switch { "PasswordChanged" => "🔑", "PhoneChanged" => "📱", "SignedOutEverywhere" => "🚪", "PasswordResetDone" => "🔑", _ => "✏️" };
+  string Say(string a) => a switch { "PasswordChanged" => "Password changed", "PhoneChanged" => "Mobile number changed", "SignedOutEverywhere" => "Signed out on all devices", "PasswordResetDone" => "Password reset", _ => "Details updated" };
+}
+<div class="pf-head reveal">
+  <div class="pf-av" aria-hidden="true">@initial</div>
+  <div><h2 class="serif m-0">@Model.FullName</h2><span class="pf-role">@roleTxt</span> <small class="text-muted">Member since @Model.Joined.ToString("MMM yyyy")</small>
+    <div class="pf-todo">@foreach (var c in checks) { <span class="@(c.Item2 ? "ok" : "no")">@(c.Item2 ? "✓" : "＋") @c.Item1</span> }</div></div>
+  <div class="pf-ring"><svg class="gauge pf-g" viewBox="0 0 120 120" data-v="@pct" role="img" aria-label="Profile @pct percent complete"><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg" cx="60" cy="60" r="50" pathLength="100"/><text x="60" y="68" text-anchor="middle">@pct%</text></svg></div>
+</div>
+
+<div class="pf-grid">
+  <form method="post" asp-action="Update" id="pfForm" class="pf-card reveal" data-orig="@Model.Phone" novalidate>
+    <h3>✏️ My details</h3><p class="cap">Keep these correct so buyers and farmers can reach you.</p>
+    <div asp-validation-summary="ModelOnly" class="fmsg"></div>
+    <div class="pf-f"><label for="FullName">Your name</label><div class="pf-in"><span aria-hidden="true">👤</span><input asp-for="FullName" autocomplete="name" maxlength="100" /></div><span asp-validation-for="FullName" class="fmsg"></span></div>
+    <div class="pf-f"><label for="Phone">Mobile number</label><div class="pf-in"><span aria-hidden="true">📱</span><input asp-for="Phone" inputmode="numeric" maxlength="10" autocomplete="tel" /></div><span asp-validation-for="Phone" class="fmsg"></span>
+      <div class="pf-help">10 digits. Shared only after an order is confirmed.</div></div>
+    <div class="pf-f pf-pw" id="pwBox"><label for="confirmPassword">🔐 Your password (needed to change the number)</label><div class="pf-in pw"><span aria-hidden="true">🔒</span><input type="password" id="confirmPassword" name="confirmPassword" autocomplete="current-password" /><button type="button" data-pw aria-label="Show or hide password">👁️</button></div>@Html.ValidationMessage("confirmPassword", new { @class = "fmsg" })</div>
+    @if (farmer) { <div class="pf-f"><label for="FarmName">Farm name (optional)</label><div class="pf-in"><span aria-hidden="true">🏡</span><input asp-for="FarmName" maxlength="100" placeholder="e.g. Selvam Farms" /></div><span asp-validation-for="FarmName" class="fmsg"></span></div> }
+    @if (farmer || buyer) { <div class="pf-f"><label for="Place">@(farmer ? "Your city or town" : "Delivery city or address")</label><div class="pf-in"><span aria-hidden="true">📍</span><input asp-for="Place" maxlength="@(farmer ? 80 : 200)" placeholder="@(farmer ? "e.g. Erode" : "e.g. 12 Main Road, Salem")" /></div><span asp-validation-for="Place" class="fmsg"></span>
+      <div class="pf-help">@(farmer ? "Buyers see this on your produce." : "Goods are delivered here. Include your city.")</div></div> }
+    <div class="pf-f"><label>Email</label><div class="pf-in ro"><span aria-hidden="true">✉️</span><input value="@Model.Email" readonly tabindex="-1" /><span title="Cannot be changed here">🔒</span></div><div class="pf-help">Your email cannot be changed here. Ask the admin if it is wrong.</div></div>
+    <button class="btn-fc shine mt-3">SAVE MY DETAILS</button>
+  </form>
+
+  <div class="pf-side">
+    <div class="pf-card reveal"><h3>👀 Who can see what</h3><p class="cap">Your privacy at a glance.</p>
+      <div class="seeg">
+        <div class="see" style="--i:0"><span class="se">👤</span><b>Name and city</b><small>People you trade with</small><span class="eye">👁</span></div>
+        <div class="see" style="--i:1"><span class="se">📞</span><b>Mobile number</b><small>Only after an order is confirmed</small><span class="eye">🤝</span></div>
+        <div class="see" style="--i:2"><span class="se">✉️</span><b>Email</b><small>Nobody</small><span class="eye">🚫</span></div>
+        <div class="see" style="--i:3"><span class="se">🔐</span><b>Password</b><small>Nobody, not even admins</small><span class="eye">🚫</span></div>
+      </div></div>
+  </div>
+</div>
+
+<div class="pf-grid mt-3" id="security">
+  <div class="pf-card reveal"><h3>🔐 Change my password</h3><p class="cap">Use a password you do not use anywhere else.</p>
+    <form method="post" asp-action="ChangePassword" id="pwForm">
+      <div class="pf-f"><label for="cpw">Current password</label><div class="pf-in pw"><span aria-hidden="true">🔒</span><input type="password" id="cpw" name="currentPassword" autocomplete="current-password" required /><button type="button" data-pw aria-label="Show or hide password">👁️</button></div></div>
+      <div class="pf-f"><label for="npw">New password</label><div class="pf-in pw"><span aria-hidden="true">🆕</span><input type="password" id="npw" name="newPassword" autocomplete="new-password" required /><button type="button" data-pw aria-label="Show or hide password">👁️</button></div>
+        <div class="meter" id="npwMeter" aria-hidden="true"><i></i></div><small id="npwHint" class="text-muted">Too weak</small>
+        <ul class="pwlist" id="npwList"><li>8+ characters</li><li>Upper and lower case</li><li>A number</li><li>A symbol</li></ul></div>
+      <div class="pf-f"><label for="rpw">Type the new password again</label><div class="pf-in"><span aria-hidden="true">🔁</span><input type="password" id="rpw" name="confirmPassword" autocomplete="new-password" required /></div><small id="rpwHint"></small></div>
+      <button class="btn-fc shine mt-3">CHANGE PASSWORD</button>
+    </form></div>
+  <div class="pf-side">
+    <div class="pf-card reveal"><h3>🚪 Lost your phone? Shared a device?</h3><p class="cap">Sign out everywhere. You will log in again here.</p>
+      <form method="post" asp-action="SignOutEverywhere" data-confirm="Sign out on all devices, including this one?"><button class="btn-fc-ghost">Sign out on all devices</button></form></div>
+    <div class="pf-card reveal mt-3"><h3>🧾 Recent account activity</h3><p class="cap">Only you and the admin can see this.</p>
+      <ol class="tline">
+      @for (var i = 0; i < events.Count; i++) { var e = events[i]; <li style="--i:@i;--c:var(--p2)"><b>@Ico(e.Action) @Say(e.Action)</b><div class="small text-muted">@Tz.LocalOf(e.At).ToString("dd MMM yyyy, hh:mm tt")</div></li> }
+      </ol>
+      @if (!events.Any()) { <div class="allgood"><span>🧾</span><p>No changes yet.</p></div> }</div>
+  </div>
+</div>

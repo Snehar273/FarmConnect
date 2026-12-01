@@ -1,0 +1,17 @@
+@model List<AuditLog>
+@{ ViewData["Title"] = "Password resets"; var names = (Dictionary<string, string>)ViewBag.Names; var link = TempData["ResetLink"] as string; var forWho = TempData["ResetFor"] as string; }
+<div class="notice info">🔑 <b>How it works:</b> a user asks for a reset, you create a one-time link, and you share it with that person by phone or WhatsApp. The link works once and expires in 1 hour.</div>
+@if (!string.IsNullOrEmpty(link))
+{
+  <div class="linkbox reveal"><b>Link for @forWho</b><p class="small text-muted mb-2">Copy it now. It is not shown again.</p>
+    <div class="lk"><input id="rl" readonly value="@link" aria-label="Reset link" /><button type="button" class="btn-fc" data-copy="#rl">Copy</button></div></div>
+}
+<div class="rqs">
+@foreach (var r in Model)
+{
+  var nm = names.ContainsKey(r.EntityId) ? names[r.EntityId] : "Unknown user";
+  <article class="rq reveal"><span class="rq-av">@nm.Substring(0, 1).ToUpper()</span><div><b>@nm</b><small>@r.Details · asked @Tz.LocalOf(r.At).ToString("dd MMM, hh:mm tt")</small></div>
+    <form method="post" asp-action="Link" asp-route-id="@r.EntityId" class="ms-auto"><button class="btn-sm-fc">Create reset link</button></form></article>
+}
+</div>
+@if (!Model.Any()) { <div class="emptyx"><span>🔑</span><h3>No requests</h3><p>Reset requests from the last 3 days appear here.</p></div> }

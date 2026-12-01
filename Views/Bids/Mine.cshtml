@@ -1,0 +1,35 @@
+@model List<Bid>
+@{
+  ViewData["Title"] = "My Bids"; var enabled = (bool)ViewBag.Enabled;
+  int pend = Model.Count(b => b.BidStatus == BidStatus.Pending), acc = Model.Count(b => b.BidStatus == BidStatus.Accepted), oth = Model.Count - pend - acc;
+  string Plain(BidStatus s) => s switch { BidStatus.Pending => "Waiting for the farmer to decide.", BidStatus.Accepted => "Accepted! An order was created for you.", BidStatus.Rejected => "The farmer did not accept this offer.", BidStatus.Withdrawn => "You withdrew this offer.", BidStatus.Expired => "Bidding closed before the farmer decided.", _ => "Bidding on this item was cancelled." };
+}
+@if (!enabled) { <div class="notice warn">Bidding is switched off right now. Your earlier offers are shown below, and you can still buy at the listed prices.</div> }
+<div class="kgrid">
+  <div class="kcard reveal" data-tilt style="--c:var(--amber)"><span class="orb">⏳</span><small>Waiting</small><b data-count="@pend">0</b><i class="kline"></i></div>
+  <div class="kcard reveal" data-tilt style="--c:var(--p2)"><span class="orb">🎉</span><small>Accepted</small><b data-count="@acc">0</b><i class="kline"></i></div>
+  <div class="kcard reveal" data-tilt style="--c:var(--terra)"><span class="orb">📭</span><small>Not accepted or ended</small><b data-count="@oth">0</b><i class="kline"></i></div>
+</div>
+<div class="bidcards">
+@for (var i = 0; i < Model.Count; i++)
+{
+  var b = Model[i]; var l = b.Listing; var diff = l.PricePerUnit == 0 ? 0m : (b.BidAmount - l.PricePerUnit) / l.PricePerUnit * 100m;
+  var d2 = b.BidStatus == BidStatus.Pending ? "now" : b.BidStatus == BidStatus.Accepted ? "done" : "bad";
+  <article class="bidcard reveal st-@b.BidStatus" data-tilt style="--i:@(i % 6)">
+    <div class="bc-top"><span class="bc-e" aria-hidden="true">@l.Produce.Emoji</span>
+      <div><b class="serif fs-4">@l.Produce.Name</b><div class="small text-muted">Sent @Tz.LocalOf(b.CreatedAt).ToString("dd MMM, hh:mm tt")</div></div>
+      <span class="st st-@b.BidStatus ms-auto">@b.BidStatus</span></div>
+    <div class="bc-nums"><div><small>Your price</small><b>₹@b.BidAmount.ToString("0.##") / @l.Unit</b></div><div><small>Quantity</small><b>@b.RequestedQuantity.ToString("0.##") @l.Unit</b></div><div><small>Offer total</small><b>₹@((b.BidAmount * b.RequestedQuantity).ToString("N2"))</b></div></div>
+    <div class="small text-muted">Listed price is ₹@l.PricePerUnit.ToString("0.##"). Your offer is <b class="@(diff >= 0 ? "up" : "dn")">@Math.Abs(diff).ToString("0")% @(diff >= 0 ? "above" : "below")</b> it.</div>
+    <ol class="bt3 @d2"><li class="done"><i>✓</i>Offer sent</li><li class="@d2"><i>@(d2 == "done" ? "✓" : d2 == "bad" ? "✕" : "…")</i>Farmer decides</li><li class="@(d2 == "done" ? "done" : "wait")"><i>@(d2 == "done" ? "✓" : "3")</i>Order created</li></ol>
+    <p class="bc-say">@Plain(b.BidStatus)</p>
+    @if (b.BidStatus == BidStatus.Pending && l.BiddingEndAt.HasValue) { <div class="small">⏱ Closes in <b class="cd" data-end="@Tz.Iso(l.BiddingEndAt.Value)">…</b></div><div class="tbar mt-1" data-start="@Tz.Iso(b.CreatedAt)" data-end="@Tz.Iso(l.BiddingEndAt.Value)"><i></i></div> }
+    <div class="mt-2 d-flex gap-2 flex-wrap">
+      @if (b.BidStatus == BidStatus.Pending) { <form method="post" asp-action="Withdraw" asp-route-id="@b.BidId" data-confirm="Withdraw this offer?"><button class="btn-sm-fc danger">Withdraw offer</button></form> }
+      @if (b.Order != null) { <a class="btn-sm-fc" asp-controller="Orders" asp-action="Index">View order @b.Order.OrderNo →</a> }
+      <a class="btn-sm-fc" asp-controller="Market" asp-action="Details" asp-route-id="@l.Id">View produce</a>
+    </div>
+  </article>
+}
+</div>
+@if (!Model.Any()) { <div class="emptyx"><span>🔨</span><h3>No offers yet</h3><p>Open a produce page marked “Bids open” and send your first offer.</p><a class="btn-fc" asp-controller="Market" asp-action="Index">Browse produce</a></div> }

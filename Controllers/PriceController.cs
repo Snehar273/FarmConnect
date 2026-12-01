@@ -10,6 +10,10 @@ public class PriceController(IProduceService produce, IPriceCacheService prices)
         var res = produceId.HasValue ? await prices.GetPricesAsync(produceId.Value, market, fromDate, toDate) : new PriceResult(new(), "No produce", 0);
         var rows = res.Rows;
 
+        //m3
+        var today = produceId.HasValue ? await prices.GetDailyPricesAsync(produceId.Value, market, DateTime.Today) : new PriceResult(new List<PriceHistoryView>(), "—", 0);
+        ViewBag.Today = today.Rows; ViewBag.TodaySource = today.Source;
+
         var labels = rows.Select(r => r.PriceDate.ToString("dd MMM")).Distinct().ToList();
         var sets = rows.GroupBy(r => r.MarketName).Select(g => new
         {

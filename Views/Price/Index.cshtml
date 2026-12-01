@@ -34,6 +34,15 @@
 <div class="served @(served.Contains("HIT") ? "hit" : served.Contains("unavailable") ? "down" : "miss")" role="status">
   <span class="dotp"></span><b>@served</b><span>· @ViewBag.Ms ms</span><span class="ms-auto">Session: @ViewBag.Hits cache hits · @ViewBag.SqlReads SQL reads</span>
 </div>
+
+@{ var todayRows = (List<PriceHistoryView>)ViewBag.Today; }
+<div class="todaystrip reveal"><b>📅 Today's price</b>
+  @foreach (var tp in todayRows) { <span class="tchip"><small>@tp.MarketName</small><b>₹@tp.ModalPrice.ToString("0.##")</b> / @tp.Unit</span> }
+  @if (!todayRows.Any()) { <span class="text-muted">No price recorded for today yet. See the latest records below.</span> }
+  <small class="ms-auto text-muted">Served from: @ViewBag.TodaySource</small>
+</div>
+
+
 @if (units.Count > 1) { <div class="flash">⚠ Multiple units in this selection. Prices are not converted, so filter carefully.</div> }
 
 <div class="kgrid">

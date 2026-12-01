@@ -82,6 +82,11 @@ public class AdminController(ApplicationDbContext db, UserManager<ApplicationUse
         var locked = u.LockoutEnd > DateTimeOffset.UtcNow;
         await um.SetLockoutEnabledAsync(u, true);
         await um.SetLockoutEndDateAsync(u, locked ? null : DateTimeOffset.MaxValue);
+        //m3
+        await um.UpdateSecurityStampAsync(u);
+        db.AuditLogs.Add(new AuditLog { ActorId = um.GetUserId(User), Action = locked ? "UserUnlocked" : "UserLocked", Entity = "User", EntityId = id });
+        await db.SaveChangesAsync();
+
         await um.UpdateSecurityStampAsync(u);   // signs the user out of existing sessions within ~1 minute
         TempData["Ok"] = locked ? "User unlocked." : "User locked.";
         return RedirectToAction(nameof(Index));
@@ -94,6 +99,9 @@ public class AdminController(ApplicationDbContext db, UserManager<ApplicationUse
         if (l == null) return NotFound();
         if (l.Status == ListingStatus.Active) l.Status = ListingStatus.Inactive;
         else if (l.QuantityAvailable > 0) l.Status = ListingStatus.Active;
+        //m3
+        db.AuditLogs.Add(new AuditLog { ActorId = um.GetUserId(User), Action = "ListingToggledByAdmin", Entity = "Listing", EntityId = id.ToString(), Details = l.Status.ToString() });
+        
         await db.SaveChangesAsync();
         return RedirectToAction(nameof(Index));
     }

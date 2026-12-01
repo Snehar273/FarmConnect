@@ -848,3 +848,261 @@
         transition: none
     }
 }
+
+
+/* faqs */
+
+
+/* ===== FAQ section (#faq2) ===== */
+
+.faq2 {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    box-shadow: var(--sh);
+    padding: 1.4rem;
+    margin-bottom: 2rem;
+}
+
+.fq-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .8rem 1rem;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1.2rem;
+}
+
+.fq-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    flex: 1 1 240px;
+    max-width: 340px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: .45rem .9rem;
+}
+
+.fq-search input {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: .9rem;
+    outline: none;
+}
+
+.fq-cats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.fq-cats button {
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--text);
+    border-radius: 999px;
+    padding: .35rem .85rem;
+    font-size: .82rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background .25s, color .25s, border-color .25s, transform .2s;
+}
+
+.fq-cats button:hover {
+    border-color: var(--p2);
+    transform: translateY(-1px);
+}
+
+.fq-cats button.on {
+    background: var(--p);
+    color: var(--on-p);
+    border-color: var(--p);
+}
+
+.fq-auto {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    font-size: .78rem;
+    color: var(--mute);
+}
+
+.fq-auto i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--p2);
+    display: inline-block;
+    animation: ping 1.8s infinite;
+}
+
+.fq-auto.paused i {
+    background: var(--mute);
+    animation: none;
+}
+
+.fq-list {
+    display: grid;
+    gap: 10px;
+}
+
+.fq {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    overflow: hidden;
+    transition: border-color .25s, box-shadow .25s;
+}
+
+.fq.open {
+    border-color: color-mix(in srgb, var(--p2) 55%, var(--line));
+    box-shadow: var(--sh);
+}
+
+.fq h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.fq-q {
+    width: 100%;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: .8rem;
+    padding: .95rem 1.15rem;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: .98rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition: background .2s;
+}
+
+.fq-q:hover {
+    background: color-mix(in srgb, var(--soft) 55%, transparent);
+}
+
+.qi {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    background: var(--soft);
+    font-size: 1rem;
+    flex: none;
+}
+
+.qt {
+    line-height: 1.35;
+}
+
+.chev {
+    font-size: 1.25rem;
+    line-height: 1;
+    color: var(--p2);
+    transition: transform .25s ease;
+}
+
+.fq.open .chev,
+.fq-q[aria-expanded="true"] .chev {
+    transform: rotate(45deg);
+}
+
+.fa {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows .3s ease;
+}
+
+.fq.open .fa,
+.fq-q[aria-expanded="true"]+.fa {
+    grid-template-rows: 1fr;
+}
+
+.fa>div {
+    min-height: 0;
+    overflow: hidden;
+}
+
+.fa p {
+    margin: 0 1.2rem .8rem 3.85rem;
+    font-size: .9rem;
+    line-height: 1.6;
+    color: var(--mute);
+}
+
+.vote {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    flex-wrap: wrap;
+    margin: 0 1.2rem 1rem 3.85rem;
+    font-size: .8rem;
+    color: var(--mute);
+}
+
+.vote button {
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--text);
+    border-radius: 999px;
+    padding: .2rem .55rem;
+    font-size: .82rem;
+    cursor: pointer;
+    transition: transform .15s, border-color .2s, background .2s;
+}
+
+.vote button:hover {
+    transform: scale(1.08);
+    border-color: var(--p2);
+}
+
+.vote button.picked {
+    background: var(--soft);
+    border-color: var(--p2);
+}
+
+.vote em {
+    font-style: normal;
+    color: var(--p2);
+    font-weight: 500;
+}
+
+.fq-empty {
+    text-align: center;
+    color: var(--mute);
+    padding: 1.5rem .5rem .5rem;
+    margin: 0;
+}
+
+@media (max-width: 700px) {
+    .faq2 {
+        padding: 1rem;
+    }
+    .fq-search {
+        max-width: none;
+    }
+    .fa p,
+    .vote {
+        margin-left: 1.15rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fa,
+    .chev,
+    .fq-auto i {
+        transition: none !important;
+        animation: none !important;
+    }
+}

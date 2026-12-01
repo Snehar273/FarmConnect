@@ -42,6 +42,8 @@ public class AccountController(UserManager<ApplicationUser> um, SignInManager<Ap
         var r = await sm.PasswordSignInAsync(m.Email.Trim(), m.Password, m.RememberMe, lockoutOnFailure: true);
         if (r.Succeeded) return Url.IsLocalUrl(returnUrl) ? Redirect(returnUrl) : RedirectToAction("Index", "Dashboard");
         if (r.IsLockedOut) log.LogWarning("Locked-out login attempt from {Ip}", HttpContext.Connection.RemoteIpAddress);
+        db.AuditLogs.Add(new AuditLog { Action = r.IsLockedOut ? "LoginLocked" : "LoginFailed", Entity = "Login", Details = MaskEmail(m.Email) });
+        await db.SaveChangesAsync();
         ModelState.AddModelError("", r.IsLockedOut ? "This account is temporarily locked. Please try again later or contact the admin." : "Invalid email or password.");
         m.Password = null;
         return View(m);
@@ -51,4 +53,6 @@ public class AccountController(UserManager<ApplicationUser> um, SignInManager<Ap
     public async Task<IActionResult> Logout() { await sm.SignOutAsync(); return RedirectToAction("Index", "Home"); }
 
     public IActionResult Denied() => View();
+
+    static string MaskEmail(string e) { e = (e ?? "").Trim(); var i = e.IndexOf('@'); return i < 2 ? "***" : e[..2] + "***" + e[i..]; }
 }

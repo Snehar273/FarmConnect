@@ -1,6 +1,9 @@
 
 @using System.Globalization
 @using FarmConnect.Models
+@using Microsoft.Extensions.Options
+
+@inject IOptionsMonitor<BiddingOptions> BidOpt
 
 @{
     ViewData["Title"] = "Farmer Dashboard";
@@ -40,6 +43,8 @@
 
 <link rel="stylesheet" href="~/css/pages.css" asp-append-version="true" />
 <link rel="stylesheet" href="~/css/viz.css" asp-append-version="true" />
+
+<partial name="_NextSteps" model="(List<NextStep>)ViewBag.Next" />
 
 <div class="kgrid">
 
@@ -305,6 +310,18 @@
 
 <div class="qas">
 
+    @if (BidOpt.CurrentValue.Enabled)
+    {
+        <a class="qa reveal"
+           asp-controller="Bids"
+           asp-action="Manage">
+            <span class="ar">→</span>
+            <span class="e">🔨</span>
+            <h3>Bids</h3>
+            <p>Choose which offers to accept.</p>
+        </a>
+    }
+
     <a class="qa reveal" asp-controller="Listings" asp-action="Create">
         <span class="ar">→</span>
         <span class="e">➕</span>
@@ -347,7 +364,6 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 
     <script src="~/js/pages.js" asp-append-version="true"></script>
-
     <script src="~/js/viz.js" asp-append-version="true"></script>
 
     <script>

@@ -21,6 +21,11 @@ public class ApplicationDbContext(
     public DbSet<LogisticsBooking> LogisticsBookings => Set<LogisticsBooking>();
     public DbSet<OutboxEvent> OutboxEvents => Set<OutboxEvent>();
 
+    //m3
+    public DbSet<Bid> Bids => Set<Bid>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder c)
     {
         c.Properties<decimal>().HavePrecision(18, 2);
@@ -165,5 +170,20 @@ public class ApplicationDbContext(
 
             e.HasIndex(x => new { x.Status, x.CreatedAt });
         });
+
+    //m3
+    b.Entity<Bid>(e =>
+    {
+        e.HasKey(x => x.BidId);
+        e.Property(x => x.BidStatus).HasConversion<string>().HasMaxLength(20);
+        e.HasOne(x => x.Listing).WithMany().HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne(x => x.Buyer).WithMany().HasForeignKey(x => x.BuyerId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne(x => x.Order).WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
+        e.HasIndex(x => new { x.ListingId, x.BidStatus });
+        e.HasIndex(x => x.OrderId).IsUnique().HasFilter("[OrderId] IS NOT NULL");                              // one order per accepted bid
+        e.HasIndex(x => new { x.ListingId, x.BuyerId }).IsUnique().HasFilter("[BidStatus] = N'Pending'");      // one pending bid per buyer per listing
+    });
+    b.Entity<Notification>().HasIndex(x => new { x.UserId, x.IsRead });
+    b.Entity<AuditLog>().HasIndex(x => x.At);
     }
 }

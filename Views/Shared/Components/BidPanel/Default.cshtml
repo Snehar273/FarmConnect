@@ -1,0 +1,37 @@
+@model BidPanelVm
+@{
+  var l = Model.Listing; var inv = CultureInfo.InvariantCulture;
+  var startIso = Tz.Iso(l.BiddingStartAt ?? l.CreatedAt.ToUniversalTime());
+}
+<section class="bidp reveal" id="bid">
+  <div class="bidp-h"><span class="bi" aria-hidden="true">🔨</span><div><h3>Make your own offer</h3><p>Name the price you want to pay. The farmer chooses which offers to accept.</p></div></div>
+  <div class="bsteps"><span style="--i:0"><b>1</b>You send a price</span><span style="--i:1"><b>2</b>Farmer decides</span><span style="--i:2"><b>3</b>An order is created</span></div>
+  <div class="bmeta">
+    <div><small>Bidding closes in</small><b class="cd" data-end="@Tz.Iso(l.BiddingEndAt.Value)">…</b><div class="tbar" data-start="@startIso" data-end="@Tz.Iso(l.BiddingEndAt.Value)"><i></i></div></div>
+    <div><small>Lowest offer allowed</small><b>₹@Model.MinBid.ToString("0.##") / @l.Unit</b></div>
+    <div><small>Offers waiting</small><b data-count="@Model.Pending">0</b></div>
+  </div>
+  @if (Model.IsOwner) { <div class="notice info">This is your listing. <a asp-controller="Bids" asp-action="Manage">Review the offers →</a></div> }
+  else if (!Model.Auth) { <a class="btn-fc shine" asp-controller="Account" asp-action="Login" asp-route-returnUrl="@(Context.Request.Path + "#bid")">Log in as a buyer to make an offer</a> }
+  else if (!Model.IsBuyer) { <div class="notice info">Only buyers can send offers.</div> }
+  else if (Model.NotStarted) { <div class="notice warn">Bidding opens on @Tz.Show(l.BiddingStartAt).</div> }
+  else if (Model.Mine != null)
+  {
+    <div class="mybid"><b>⏳ Your offer is waiting for the farmer</b><p>₹@Model.Mine.BidAmount.ToString("0.##") per @l.Unit for @Model.Mine.RequestedQuantity.ToString("0.##") @l.Unit · total ₹@((Model.Mine.BidAmount * Model.Mine.RequestedQuantity).ToString("N2"))</p>
+      <form method="post" asp-controller="Bids" asp-action="Withdraw" asp-route-id="@Model.Mine.BidId" data-confirm="Withdraw your offer?"><button class="btn-sm-fc danger">Withdraw my offer</button></form></div>
+  }
+  else
+  {
+    <form method="post" asp-controller="Bids" asp-action="Place" class="bform" data-bid data-minbid="@Model.MinBid.ToString(inv)" data-minqty="@l.MinOrderQty.ToString(inv)" data-maxqty="@l.QuantityAvailable.ToString(inv)" data-list="@l.PricePerUnit.ToString(inv)" data-unit="@l.Unit">
+      <input type="hidden" name="listingId" value="@l.Id" />
+      <div class="row g-3">
+        <div class="col-md-6"><label for="bidamt">Your price per @l.Unit (₹)</label><input id="bidamt" name="amount" type="number" step="0.01" class="form-control" value="@Model.MinBid.ToString(inv)" required /></div>
+        <div class="col-md-6"><label for="bidqty">Quantity (@l.Unit)</label><input id="bidqty" name="quantity" type="number" step="any" class="form-control" value="@l.MinOrderQty.ToString(inv)" required /></div>
+      </div>
+      <div class="pmeter" aria-hidden="true"><b></b></div>
+      <div class="pm-l"><span>Lowest ₹@Model.MinBid.ToString("0.##")</span><span>Listed price ₹@l.PricePerUnit.ToString("0.##")</span></div>
+      <div class="bsum"></div><div class="bmsg" aria-live="polite"></div>
+      <button type="submit" class="btn-fc shine mt-2">SEND MY OFFER</button>
+    </form>
+  }
+</section>
