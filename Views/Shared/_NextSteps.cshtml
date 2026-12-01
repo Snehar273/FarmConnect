@@ -1,0 +1,5 @@
+@model List<NextStep>
+<section class="nexts reveal" aria-label="What to do next">
+  <h3>👉 What to do next</h3>
+  @foreach (var n in Model) { <a class="ns @n.Tone" href="@n.Link"><span class="ns-i" aria-hidden="true">@n.Icon</span><span>@n.Text</span><span class="ns-go">→</span></a> }
+</section>

@@ -1,34 +1,167 @@
+
 @model Listing
-@{ ViewData["Title"] = Model.Produce.Name; var inv = CultureInfo.InvariantCulture; var mine = User.IsInRole("Farmer"); }
-<a asp-action="Index" class="small">&larr; Back to marketplace</a>
-<div class="detail reveal">
-  <div class="detail-img">@if (!string.IsNullOrEmpty(Model.ImagePath)) { <img src="@Model.ImagePath" alt="@Model.Produce.Name" /> } else { <span class="emoji big">@Model.Produce.Emoji</span> }<span class="tag">GRADE @Model.Grade</span></div>
-  <div class="detail-info">
-    <span class="st st-@Model.Status">@Model.Status</span>
-    <h1>@(Model.Produce.Name + (string.IsNullOrEmpty(Model.Variety) ? "" : " · " + Model.Variety))</h1>
-    <p class="meta">🌾 @Model.Farmer.FullName · 📍 @Model.Location</p>
-    <div class="bigprice">₹@Model.PricePerUnit.ToString("0.##") <small>/ @Model.Unit</small></div>
-    <div class="facts">
-      <div><small>Available</small><b>@Model.QuantityAvailable.ToString("0.##") @Model.Unit</b></div>
-      <div><small>Minimum order</small><b>@Model.MinOrderQty.ToString("0.##") @Model.Unit</b></div>
-      <div><small>Harvested</small><b>@Model.HarvestDate.ToString("dd MMM yyyy")</b></div>
+
+@using System.Globalization
+@using FarmConnect.Models
+
+@{
+    ViewData["Title"] = Model.Produce.Name;
+
+    var inv = CultureInfo.InvariantCulture;
+    var mine = User.IsInRole("Farmer");
+
+    var days = (DateTime.Today - Model.HarvestDate.Date).Days;
+    var when = days <= 0 ? "today"
+        : days == 1 ? "yesterday"
+        : days + " days ago";
+
+    var tot = Model.QuantityAvailable + Model.QuantitySold;
+    var pct = tot > 0
+        ? (int)Math.Round(Model.QuantityAvailable / tot * 100)
+        : 0;
+
+    var name = Model.Produce.Name +
+        (string.IsNullOrEmpty(Model.Variety) ? "" : " · " + Model.Variety);
+}
+
+<a asp-action="Index" class="backl">← Back to the marketplace</a>
+
+<div class="dt2">
+    <div class="dt-img reveal">
+        @if (!string.IsNullOrEmpty(Model.ImagePath))
+        {
+            <img src="@Model.ImagePath" alt="@Model.Produce.Name" />
+        }
+        else
+        {
+            <span class="emoji big" aria-hidden="true">@Model.Produce.Emoji</span>
+        }
+
+        <span class="tag">GRADE @Model.Grade</span>
     </div>
-    <p class="desc">@Model.Description</p>
-    @if (User.IsInRole("Buyer") && Model.Status == ListingStatus.Active)
-    {
-      <form method="post" asp-controller="Orders" asp-action="Place" class="order-box">
-        <h3>Place your order</h3>
-        <input type="hidden" name="listingId" value="@Model.Id" />
-        <label>Quantity (@Model.Unit)</label>
-        <input id="qty" name="quantity" type="number" step="any" class="form-control" value="@Model.MinOrderQty.ToString(inv)" data-price="@Model.PricePerUnit.ToString(inv)" data-min="@Model.MinOrderQty.ToString(inv)" data-max="@Model.QuantityAvailable.ToString(inv)" required />
-        <div id="qmsg" class="small mt-1"></div>
-        <div class="total"><span>Total order amount</span><b id="total">₹0.00</b></div>
-        <button class="btn-fc w-100">PLACE ORDER</button>
-      </form>
-    }
-    else if (!User.Identity.IsAuthenticated) { <a class="btn-fc" asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Context.Request.Path">Login as buyer to order</a> }
-    else if (mine) { <a class="btn-fc" asp-controller="Listings" asp-action="Edit" asp-route-id="@Model.Id">Edit listing</a> }
-    else if (!User.IsInRole("Buyer")) { <div class="empty">Only buyers can place orders.</div> }
-    else { <div class="empty">This listing is not accepting orders.</div> }
-  </div>
+
+    <div class="dt-info reveal">
+        <span class="st st-@Model.Status">@Model.Status</span>
+
+        <h1>@name</h1>
+
+        <p class="meta">
+            🌾 @Model.Farmer.FullName · 📍 @Model.Location · harvested @when
+        </p>
+
+        <div class="bigprice">
+            ₹@Model.PricePerUnit.ToString("0.##")
+            <small>per @Model.Unit</small>
+        </div>
+
+        <div class="facts2">
+            <div>
+                <small>Available now</small>
+                <b>@Model.QuantityAvailable.ToString("0.##") @Model.Unit</b>
+            </div>
+
+            <div>
+                <small>Smallest order</small>
+                <b>@Model.MinOrderQty.ToString("0.##") @Model.Unit</b>
+            </div>
+
+            <div>
+                <small>Harvest date</small>
+                <b>@Model.HarvestDate.ToString("dd MMM yyyy")</b>
+            </div>
+        </div>
+
+        <div class="sb">
+            <i style="--w:@pct%"></i>
+        </div>
+
+        <small class="text-muted">
+            @pct% of the listed stock is still available
+        </small>
+
+        @if (!string.IsNullOrWhiteSpace(Model.Description))
+        {
+            <p class="desc">@Model.Description</p>
+        }
+
+        @if (User.IsInRole("Buyer") && Model.Status == ListingStatus.Active)
+        {
+            <form method="post"
+                  asp-controller="Orders"
+                  asp-action="Place"
+                  class="order-box">
+
+                <h3>Order at the listed price</h3>
+
+                <input type="hidden" name="listingId" value="@Model.Id" />
+
+                <label for="qty">How much do you want? (@Model.Unit)</label>
+
+                <input id="qty"
+                       name="quantity"
+                       type="number"
+                       step="any"
+                       class="form-control"
+                       value="@Model.MinOrderQty.ToString(inv)"
+                       data-price="@Model.PricePerUnit.ToString(inv)"
+                       data-min="@Model.MinOrderQty.ToString(inv)"
+                       data-max="@Model.QuantityAvailable.ToString(inv)"
+                       required />
+
+                <div id="qmsg" class="small mt-1"></div>
+
+                <div class="total">
+                    <span>You pay</span>
+                    <b id="total">₹0.00</b>
+                </div>
+
+                <button type="submit" class="btn-fc w-100">
+                    PLACE ORDER
+                </button>
+            </form>
+
+            <partial name="_BuyFlow" />
+        }
+        else if (!User.Identity.IsAuthenticated)
+        {
+            <a class="btn-fc"
+               asp-controller="Account"
+               asp-action="Login"
+               asp-route-returnUrl="@Context.Request.Path">
+                Log in as a buyer to order
+            </a>
+        }
+        else if (mine)
+        {
+            <a class="btn-fc"
+               asp-controller="Listings"
+               asp-action="Edit"
+               asp-route-id="@Model.Id">
+                Edit this listing
+            </a>
+
+            <a class="btn-fc-ghost"
+               asp-controller="Bids"
+               asp-action="Setup"
+               asp-route-id="@Model.Id">
+                🔨 Bidding settings
+            </a>
+        }
+        else if (!User.IsInRole("Buyer"))
+        {
+            <div class="notice info">
+                Only buyers can place orders.
+            </div>
+        }
+        else
+        {
+            <div class="notice warn">
+                This listing is not accepting orders right now.
+            </div>
+        }
+    </div>
+</div>
+
+<div class="mt-4">
+    @await Component.InvokeAsync("BidPanel", new { listing = Model })
 </div>

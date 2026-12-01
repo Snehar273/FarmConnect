@@ -1,0 +1,17 @@
+@model List<Notification>
+@{
+  ViewData["Title"] = "Notifications";
+  string Ico(string m) => m.Contains("not accepted") ? "📭" : m.Contains("accepted") ? "🎉" : m.Contains("New bid") ? "🔨" : (m.Contains("cancel") || m.Contains("expired")) ? "⏳" : m.Contains("reset") ? "🔑" : "🔔";
+}
+<div class="d-flex justify-content-between flex-wrap gap-2 mb-2"><span class="text-muted">Your latest 50 updates.</span>
+  @if (Model.Any(n => !n.IsRead)) { <form method="post" asp-action="ReadAll"><button class="btn-sm-fc">Mark all as read</button></form> }</div>
+<ul class="nlist">
+@for (var i = 0; i < Model.Count; i++)
+{
+  var n = Model[i];
+  <li class="nitem reveal @(n.IsRead ? "" : "unread")" style="--i:@(i % 10)"><span class="nico" aria-hidden="true">@Ico(n.Message)</span><div><b>@n.Message</b><small>@Tz.LocalOf(n.CreatedAt).ToString("dd MMM yyyy, hh:mm tt")</small></div>
+    @if (!n.IsRead) { <span class="newb">NEW</span> }
+    @if (!string.IsNullOrEmpty(n.Link) && Url.IsLocalUrl(n.Link)) { <a class="btn-sm-fc ms-auto" href="@n.Link">Open →</a> }</li>
+}
+</ul>
+@if (!Model.Any()) { <div class="emptyx"><span>🔔</span><h3>Nothing new</h3><p>Updates about your orders and bids will show up here.</p></div> }

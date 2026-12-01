@@ -1,0 +1,91 @@
+@model List<AuditLog>
+@{
+  ViewData["Title"] = "System"; var bidOn = (bool)ViewBag.Bidding; var cfg = (List<ConfigRow>)ViewBag.Config; var names = (Dictionary<string, string>)ViewBag.Names;
+  bool https = (bool)ViewBag.Https, demo = (bool)ViewBag.DemoAccounts, isDev = (string)ViewBag.Env == "Development"; int missing = cfg.Count(c => c.Required && !c.Present);
+  string Cat(string a) => a.StartsWith("Bid") ? "bids" : a.StartsWith("User") ? "users" : a.StartsWith("Listing") ? "listings" : (a.StartsWith("Password") || a.StartsWith("Reset")) ? "passwords" : "other";
+  string Ico(string c) => c switch { "bids" => "🔨", "users" => "👤", "listings" => "🧺", "passwords" => "🔑", _ => "⚙️" };
+}
+<div class="livebar reveal" data-sys data-url="@Url.Action("HealthJson", "System")">
+  <span class="livepill2"><i></i>LIVE</span><span class="clk" id="clk">--:--:--</span><span class="cdw" aria-hidden="true"><i id="cdbar"></i></span><span class="small text-muted" data-upd>Loading…</span>
+  <span class="ms-auto d-flex gap-2 flex-wrap"><button type="button" class="btn-sm-fc" data-refresh>↻ Refresh now</button><a class="btn-sm-fc" asp-controller="Reset" asp-action="Index">🔑 Reset requests @if ((int)ViewBag.ResetReq > 0) { <b>(@ViewBag.ResetReq)</b> }</a></span>
+</div>
+
+<div class="kgrid">
+  <div class="kcard reveal" data-tilt style="--c:var(--p2)"><span class="orb">👥</span><small>Users</small><b data-h="users" data-cur="0">0</b><i class="kline"></i></div>
+  <div class="kcard reveal" data-tilt style="--c:var(--p)"><span class="orb">🧺</span><small>Active listings</small><b data-h="listings" data-cur="0">0</b><i class="kline"></i></div>
+  <div class="kcard reveal" data-tilt style="--c:var(--amber)"><span class="orb">📦</span><small>Orders</small><b data-h="orders" data-cur="0">0</b><i class="kline"></i></div>
+  <div class="kcard reveal" data-tilt style="--c:var(--terra)"><span class="orb">🔨</span><small>Offers waiting</small><b data-h="openBids" data-cur="0">0</b><i class="kline"></i></div>
+  <div class="kcard reveal" data-tilt style="--c:var(--p2)"><span class="orb">🎉</span><small>Offers accepted</small><b data-h="accBids" data-cur="0">0</b><i class="kline"></i></div>
+  <div class="kcard reveal" data-tilt style="--c:var(--amber)"><span class="orb">📨</span><small>Events in queue</small><b data-h="outOpen" data-cur="0">0</b><i class="kline"></i></div>
+</div>
+
+<div class="dg">
+  <div class="cb sysc c4 reveal"><h3>Overall health</h3><p class="cap">Database, Redis, events and transport together.</p>
+    <div class="gwrap"><svg class="gauge" viewBox="0 0 120 120" data-gk="health" data-v="0" role="img" aria-label="Health score"><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg" cx="60" cy="60" r="50" pathLength="100"/><text x="60" y="68" text-anchor="middle">0%</text></svg><div><b class="serif fs-4" id="hlabel">Checking…</b><div class="small text-muted">Up for <b data-h="uptime" data-cur="0">0</b> min</div></div></div>
+    <ul class="alerts mt-2" id="alerts"></ul></div>
+  <div class="cb sysc c4 reveal"><h3>Database</h3><p class="cap">SQL Server connection.</p>
+    <div class="svc" data-svc="db"><span class="sled"></span><b class="svc-s">Checking…</b></div><div class="lat"><i></i></div><small class="text-muted svc-m"></small></div>
+  <div class="cb sysc c4 reveal"><h3>Redis cache</h3><p class="cap">Fast price storage. The app still works without it.</p>
+    <div class="svc" data-svc="redis"><span class="sled"></span><b class="svc-s">Checking…</b></div><div class="lat"><i></i></div><small class="text-muted svc-m"></small>
+    <div class="small mt-2">Price cache hit rate <b data-h="ratio" data-cur="0" data-suf="%">0%</b></div></div>
+
+  <div class="cb sysc c6 reveal"><h3>Bidding switch</h3><p class="cap">The global on/off control for bidding.</p>
+    <div class="bigsw @(bidOn ? "on" : "off")" role="img" aria-label="Bidding is @(bidOn ? "on" : "off")"><span class="knob2"></span><b>@(bidOn ? "ON" : "OFF")</b></div>
+    <div class="onoff"><div><b>When ON</b><ul><li class="y">Farmers can open listings for offers</li><li class="y">Buyers can send offers</li><li class="y">Accepted offers become normal orders</li></ul></div>
+      <div><b>When OFF</b><ul><li class="n">Bidding screens and buttons hide</li><li class="n">Bid requests are refused by the server</li><li class="y">Normal buying keeps working</li></ul></div></div>
+    <p class="small text-muted mb-1">To change it, edit a settings file (no restart) or an environment variable (restart):</p>
+    <div class="cbx"><pre id="c1">{ "Features": { "Bidding": { "Enabled": true } } }</pre><button type="button" class="btn-sm-fc" data-copy="#c1">Copy</button></div>
+    <div class="cbx"><pre id="c2">Features__Bidding__Enabled=true</pre><button type="button" class="btn-sm-fc" data-copy="#c2">Copy</button></div></div>
+
+  <div class="cb sysc c6 reveal"><h3>Security checklist</h3><p class="cap">Checked now, from this running app.</p>
+    <ul class="schk">
+      <li class="@(https ? "ok" : "warn")"><svg class="ck" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><div><b>@(https ? "Secure connection (HTTPS)" : "Not using HTTPS")</b><small>@(https ? "Traffic is encrypted." : "Fine for local testing only. Use HTTPS online.")</small></div></li>
+      <li class="@(missing == 0 ? "ok" : "bad")"><svg class="ck" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><div><b>@(missing == 0 ? "All required settings present" : missing + " required setting(s) missing")</b><small>Checked by name only.</small></div></li>
+      <li class="@(!demo ? "ok" : isDev ? "warn" : "bad")"><svg class="ck" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><div><b>@(!demo ? "No demo accounts" : isDev ? "Demo accounts exist (Development only)" : "Demo accounts exist in production!")</b><small>Demo passwords must never exist online.</small></div></li>
+      <li class="@((int)ViewBag.Admins >= 1 ? "ok" : "bad")"><svg class="ck" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><div><b>@ViewBag.Admins administrator account(s)</b><small>Admins cannot be created from the public sign-up page.</small></div></li>
+      <li class="ok"><svg class="ck" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><div><b>Login lockout and rate limit on</b><small>5 wrong tries lock for 15 minutes. 12 attempts per minute per address.</small></div></li>
+      <li class="ok"><svg class="ck" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><div><b>Passwords stored as hashes</b><small>Nobody can read a password, not even admins.</small></div></li>
+      <li class="ok"><svg class="ck" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><div><b>Form protection and safe headers</b><small>Anti-forgery tokens, content-security policy, no sniffing.</small></div></li>
+    </ul></div>
+
+  <div class="cb sysc c12 reveal"><h3>Where secrets live</h3><p class="cap">Passwords and connection strings stay outside the code, so they never reach GitHub.</p>
+    <div class="sflow">
+      <div class="sf-src"><div class="sf-n">💻 Your laptop<small>User secrets, stored outside the project folder</small></div><div class="sf-n">🖥️ A server<small>Environment variables set on the host</small></div></div>
+      <div class="sf-pipe"><i></i><i></i><i></i></div>
+      <div class="sf-n mid">⚙️ .NET settings<small>Combines settings files and secrets</small></div>
+      <div class="sf-pipe"><i></i><i></i><i></i></div>
+      <div class="sf-n app">🌾 FarmConnect<small>Uses them in memory and never prints them</small></div>
+      <div class="sf-no">🚫 Source code and GitHub contain no secrets</div>
+    </div>
+    <div class="table-wrap mt-3"><table class="fc-table"><thead><tr><th>Setting</th><th>Needed</th><th>Status</th><th>Comes from</th></tr></thead><tbody>
+    @foreach (var c in cfg) { <tr><td><code>@c.Key</code></td><td>@(c.Required ? "Yes" : "Optional")</td><td><span class="st @(c.Present ? "st-Accepted" : c.Required ? "st-Rejected" : "st-Placed")">@(c.Present ? "Present" : c.Required ? "Missing" : "Not set")</span></td><td>@c.Source</td></tr> }
+    </tbody></table></div>
+    <p class="small text-muted mt-2 mb-0">Running on .NET @ViewBag.Net · @ViewBag.Os · environment: <b>@ViewBag.Env</b>. Secret values are never shown on this page.</p></div>
+
+  <div class="cb sysc c7 reveal"><h3>Activity, last 14 days</h3><p class="cap">Important actions recorded in the audit trail.</p><div class="cv"><canvas id="cDay" role="img" aria-label="Audit events per day"></canvas></div></div>
+  <div class="cb sysc c5 reveal"><h3>What happened</h3><p class="cap">Audit entries by type.</p><div class="cv"><canvas id="cAct" role="img" aria-label="Audit entries by action"></canvas></div></div>
+</div>
+
+<h2 class="sec h2x reveal">Audit trail</h2>
+<div data-afilter class="reveal">
+  <div class="fbar"><div class="fs"><span aria-hidden="true">🔍</span><input type="search" placeholder="Search who, action or item…" aria-label="Search audit trail" /></div>
+    <div class="fchips" role="group" aria-label="Filter"><button type="button" class="on" data-f="all">All</button><button type="button" data-f="bids">🔨 Bids</button><button type="button" data-f="users">👤 Users</button><button type="button" data-f="listings">🧺 Listings</button><button type="button" data-f="passwords">🔑 Passwords</button></div></div>
+  <ol class="atl">
+  @for (var i = 0; i < Model.Count; i++)
+  {
+    var a = Model[i]; var cat = Cat(a.Action);
+    <li class="ai" data-cat="@cat" style="--i:@(i % 12)"><span class="ai-i">@Ico(cat)</span><div><b>@a.Action</b> <small class="text-muted">@(a.ActorId != null && names.ContainsKey(a.ActorId) ? names[a.ActorId] : "System") · @a.Entity @a.EntityId</small><div class="small text-muted">@a.Details</div></div><time class="ms-auto small text-muted">@Tz.LocalOf(a.At).ToString("dd MMM, HH:mm:ss")</time></li>
+  }
+  </ol>
+  <p class="fnone text-muted" hidden>Nothing matches your search.</p>
+  @if (!Model.Any()) { <div class="emptyx"><span>🧾</span><h3>No audit entries yet</h3><p>Bid, user and listing actions will appear here.</p></div> }
+</div>
+<script type="application/json" id="snap">@Html.Raw((string)ViewBag.Snap)</script>
+@section Scripts {
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="~/js/viz.js" asp-append-version="true"></script>
+  <script>
+    var C = @Html.Raw((string)ViewBag.Chart);
+    fcViz({ charts: [{ id: 'cDay', type: 'bar', int: true, labels: C.labels, data: C.perDay }, { id: 'cAct', type: 'donut', labels: C.actions.labels, data: C.actions.data }] });
+  </script>
+}

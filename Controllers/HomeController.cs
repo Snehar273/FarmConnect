@@ -12,5 +12,7 @@ public class HomeController(ApplicationDbContext db) : Controller
             .OrderByDescending(l => l.CreatedAt).Take(4).ToListAsync();
         return View(items);
     }
+    // public IActionResult Help() => View();
+    public IActionResult Help() => Redirect("/#how");
     public IActionResult Error() => View();
 }

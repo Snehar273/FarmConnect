@@ -1,209 +1,673 @@
-
 @model List<Order>
+
+@using System.Globalization
+@using FarmConnect.Models
 
 @{
     var farmer = User.IsInRole("Farmer");
     var buyer = User.IsInRole("Buyer");
 
-    ViewData["Title"] = farmer ? "Orders Received" :
-                        buyer ? "My Orders" : "All Orders";
+    ViewData["Title"] = farmer
+        ? "Orders Received"
+        : buyer ? "My Orders" : "All Orders";
+
+    var inv = CultureInfo.InvariantCulture;
+    var orders = Model ?? new List<Order>();
+
+    var live = orders.Where(o =>
+        o.Status != OrderStatus.Rejected &&
+        o.Status != OrderStatus.Cancelled).ToList();
+
+    var days = Enumerable.Range(0, 14)
+        .Select(i => DateTime.Today.AddDays(i - 13))
+        .ToList();
+
+    var perDay = days
+        .Select(d => live.Count(o => o.CreatedAt.Date == d))
+        .ToList();
+
+    var valDay = days
+        .Select(d => live.Where(o => o.CreatedAt.Date == d)
+            .Sum(o => o.TotalAmount))
+        .ToList();
+
+    var byProd = live
+        .SelectMany(o => o.Items ?? new List<OrderItem>())
+        .GroupBy(i => i.ProduceName)
+        .Select(g => new
+        {
+            k = g.Key,
+            v = g.Sum(i => i.Quantity * i.AgreedUnitPrice)
+        })
+        .OrderByDescending(x => x.v)
+        .Take(6)
+        .ToList();
+
+    var byParty = live
+        .GroupBy(o => farmer
+            ? (o.Buyer?.FullName ?? "Unknown buyer")
+            : (o.Farmer?.FullName ?? "Unknown farmer"))
+        .Select(g => new
+        {
+            k = g.Key,
+            v = g.Sum(o => o.TotalAmount)
+        })
+        .OrderByDescending(x => x.v)
+        .Take(6)
+        .ToList();
+
+    int total = orders.Count;
+
+    int open = orders.Count(o =>
+        o.Status == OrderStatus.Placed ||
+        o.Status == OrderStatus.Accepted);
+
+    int done = orders.Count(o =>
+        o.Status == OrderStatus.Completed);
+
+    int accepted = orders.Count(o =>
+        o.Status == OrderStatus.Accepted ||
+        o.Status == OrderStatus.Completed);
+
+    int ended = total - open - done;
+
+    int mxF = Math.Max(1, total);
+
+    decimal value = live.Sum(o => o.TotalAmount);
+
+    decimal avg = live.Count == 0
+        ? 0m
+        : value / live.Count;
+
+    var cfg = System.Text.Json.JsonSerializer.Serialize(new
+    {
+        charts = new object[]
+        {
+            new
+            {
+                id = "cDay",
+                type = "combo",
+                @int = true,
+                labels = days.Select(d => d.ToString("dd MMM")),
+                bar = new
+                {
+                    label = "Orders per day",
+                    data = perDay
+                },
+                line = new
+                {
+                    label = "Order value (₹)",
+                    data = valDay
+                }
+            },
+            new
+            {
+                id = "cProd",
+                type = "donut",
+                labels = byProd.Select(x => x.k),
+                data = byProd.Select(x => x.v)
+            },
+            new
+            {
+                id = "cParty",
+                type = "bar",
+                h = true,
+                labels = byParty.Select(x => x.k),
+                data = byParty.Select(x => x.v)
+            }
+        }
+    });
+
+    string[] declineWhy =
+    {
+        "Not enough good-quality stock",
+        "Cannot deliver to that place",
+        "Price is no longer suitable",
+        "Other reason"
+    };
+
+    string[] cancelWhy =
+    {
+        "Crop damaged or sold elsewhere",
+        "Cannot arrange delivery",
+        "Other reason"
+    };
+
+    string Say(Order x, bool f)
+    {
+        var l = x.Logistics;
+
+        var sh = l != null &&
+            (l.BookingStatus == BookingStatus.PickedUp ||
+             l.BookingStatus == BookingStatus.InTransit ||
+             l.BookingStatus == BookingStatus.Delivered);
+
+        var due = x.CreatedAt.AddHours(24).ToString("dd MMM, hh:mm tt");
+
+        switch (x.Status)
+        {
+            case OrderStatus.Placed:
+                return f
+                    ? "Your turn: accept or decline before " + due +
+                      ". Transport is arranged only after you accept."
+                    : "Waiting for the farmer to accept (reply due by " +
+                      due + "). Nothing is charged.";
+
+            case OrderStatus.Accepted:
+
+                if (sh)
+                {
+                    return f
+                        ? "Goods are on the way. Waiting for the buyer to confirm receipt (auto-confirms after 3 days)."
+                        : "Your turn: when the goods arrive, press “I received the goods”.";
+                }
+
+                if (l == null)
+                    return "Accepted. Transport is being arranged.";
+
+                if (l.BookingStatus == BookingStatus.PendingAssignment)
+                {
+                    return f
+                        ? "Accepted. No vehicle matched yet. The admin may assign one, or you can deliver yourself."
+                        : "Farmer accepted. A vehicle is being found.";
+                }
+
+                return f
+                    ? "Your turn: give the goods to " +
+                      (l.Partner != null ? l.Partner.PartnerName : "the buyer") +
+                      " and press “I handed over the goods”."
+                    : "Transport is booked" +
+                      (l.Partner != null
+                          ? " with " + l.Partner.PartnerName
+                          : " (the farmer delivers)") +
+                      ". The farmer will hand over the goods soon.";
+
+            case OrderStatus.Completed:
+                return "Done. The sale counts in the farmer's earnings.";
+
+            case OrderStatus.Rejected:
+                return f
+                    ? "You declined this order. The stock went back on sale."
+                    : "The farmer declined this order. Nothing is due. You can order from another farmer.";
+
+            case OrderStatus.Expired:
+                return "The farmer did not reply in 24 hours, so the order was closed and the stock went back on sale.";
+
+            default:
+                return "This order was cancelled and the stock went back on sale.";
+        }
+    }
+
+    (string, string, string) Big(Order x, bool f)
+    {
+        var l = x.Logistics; var sh = l != null && (l.BookingStatus == BookingStatus.PickedUp || l.BookingStatus == BookingStatus.InTransit || l.BookingStatus == BookingStatus.Delivered);
+        switch (x.Status)
+        {
+        case OrderStatus.Placed: return f ? ("🔔", "Your answer needed", "warn") : ("⏳", "Waiting for the farmer", "info");
+        case OrderStatus.Accepted:
+            if (sh) return f ? ("🚚", "On the way", "info") : ("📦", "Confirm when it arrives", "warn");
+            if (l == null || l.BookingStatus == BookingStatus.PendingAssignment) return ("⏳", "Finding transport", "info");
+            return f ? ("📦", "Hand over the goods", "warn") : ("🚚", "Transport booked", "ok");
+        case OrderStatus.Completed: return ("🎉", "Completed", "ok");
+        case OrderStatus.Rejected: return ("👎", "Declined", "bad");
+        case OrderStatus.Expired: return ("⌛", "No reply", "bad");
+        default: return ("🚫", "Cancelled", "bad");
+        }
+    }
+
 }
 
-<h1 class="page-h">@ViewData["Title"]</h1>
+<link rel="stylesheet" href="~/css/pages.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/viz.css" asp-append-version="true" />
+
+<div class="kgrid">
+
+    <div class="kcard reveal" data-tilt style="--c:var(--p2)">
+        <span class="orb">📦</span>
+        <small>@(farmer ? "Orders received" : "Orders")</small>
+        <b data-count="@total">0</b>
+        <i class="kline"></i>
+    </div>
+
+    <div class="kcard reveal" data-tilt style="--c:var(--amber)">
+        <span class="orb">⏳</span>
+        <small>In progress</small>
+        <b data-count="@open">0</b>
+        <span class="sub">placed or accepted</span>
+        <i class="kline"></i>
+    </div>
+
+    <div class="kcard reveal" data-tilt style="--c:var(--p)">
+        <span class="orb">🎉</span>
+        <small>Completed</small>
+        <b data-count="@done">0</b>
+        <i class="kline"></i>
+    </div>
+
+    <div class="kcard reveal" data-tilt style="--c:var(--terra)">
+        <span class="orb">💰</span>
+        <small>Order value</small>
+        <b data-count="@value.ToString(inv)"
+           data-dec="0"
+           data-pre="₹">₹0</b>
+        <span class="sub">
+            avg ₹@avg.ToString("N0") per order · excl. cancelled
+        </span>
+        <i class="kline"></i>
+    </div>
+
+</div>
+
+<div class="dg">
+
+    <div class="cb c8 reveal">
+        <h3>Activity, last 14 days</h3>
+        <p class="cap">Bars: orders per day. Line: order value in ₹.</p>
+
+        <div class="cv tall">
+            <canvas id="cDay"
+                    role="img"
+                    aria-label="Orders and order value per day"></canvas>
+        </div>
+    </div>
+
+    <div class="cb c4 reveal">
+        <h3>Order journey</h3>
+        <p class="cap">How far your orders get.</p>
+
+        <div class="fun">
+
+            <div class="fr" style="--w:@(total == 0 ? 0 : 100)%;--i:0">
+                <span>📝 Placed</span>
+                <b>@total</b>
+            </div>
+
+            <div class="fr" style="--w:@(accepted * 100 / mxF)%;--i:1">
+                <span>✅ Accepted</span>
+                <b>@accepted</b>
+            </div>
+
+            <div class="fr" style="--w:@(done * 100 / mxF)%;--i:2">
+                <span>🎉 Completed</span>
+                <b>@done</b>
+            </div>
+
+            <div class="fr" style="--w:@(ended * 100 / mxF)%;--i:3">
+                <span>🚫 Rejected / cancelled</span>
+                <b>@ended</b>
+            </div>
+
+        </div>
+    </div>
+
+    <div class="cb c6 reveal">
+        <h3>Value by produce</h3>
+        <p class="cap">Where the money goes, in ₹.</p>
+
+        <div class="cv">
+            <canvas id="cProd"
+                    role="img"
+                    aria-label="Order value by produce"></canvas>
+        </div>
+    </div>
+
+    <div class="cb c6 reveal">
+        <h3>
+            @(farmer
+                ? "Top buyers"
+                : buyer ? "Where you buy from" : "Top farmers")
+        </h3>
+
+        <p class="cap">By order value, in ₹.</p>
+
+        <div class="cv">
+            <canvas id="cParty"
+                    role="img"
+                    aria-label="Order value by counterparty"></canvas>
+        </div>
+    </div>
+
+</div>
+
+<h2 class="sec h2x reveal">
+    @(farmer ? "Orders for you to handle" : "Your orders, step by step")
+</h2>
+
+<p class="text-muted">
+    @(farmer
+        ? "Answer new orders within 24 hours. Transport is arranged only after you accept."
+        : "The farmer confirms your order first. Transport is arranged after that. Pay the farmer directly when the goods arrive.")
+</p>
 
 <div class="ocards">
 
-@foreach (var o in Model)
-{
-    var it = o.Items.FirstOrDefault();
-
-    var step = o.Status switch
+    @foreach (var o in orders)
     {
-        OrderStatus.Placed => 0,
-        OrderStatus.Accepted => 1,
-        OrderStatus.Completed => 2,
-        _ => -1
-    };
+        var it = o.Items?.FirstOrDefault();
+        var lg = o.Logistics;
+        var other = farmer ? o.Buyer : o.Farmer;
 
-    var names = new[]
-    {
-        ("📝", "Placed"),
-        ("✅", "Accepted"),
-        ("🎉", "Completed")
-    };
+        var shipped = lg != null &&
+            (lg.BookingStatus == BookingStatus.PickedUp ||
+             lg.BookingStatus == BookingStatus.InTransit ||
+             lg.BookingStatus == BookingStatus.Delivered);
 
-    <article class="ocard reveal">
+        var phone = other?.PhoneNumber ?? "";
+        var digits = new string(phone.Where(char.IsDigit).ToArray());
+        var wa = digits.Length == 10 ? "91" + digits : digits;
 
-        <div class="ohead">
+        var showContact =
+            (o.Status == OrderStatus.Accepted ||
+             o.Status == OrderStatus.Completed) &&
+            !string.IsNullOrEmpty(digits);
 
-            <div>
-                <b>@o.OrderNo</b>
+        <article class="ocard reveal">
 
-                <span class="st st-@o.Status">
-                    @o.Status
-                </span>
+            <div class="ohead">
 
-                <div class="meta">
-                    @(farmer ? "Buyer" : "Farmer"):
-                    @(farmer ? o.Buyer.FullName : o.Farmer.FullName)
-                    · @o.CreatedAt.ToString("dd MMM yyyy, HH:mm")
+                <div>
+                    <b>@o.OrderNo</b>
+
+                    <span class="st st-@o.Status">
+                        @UiText.Status(o.Status)
+                    </span>
+
+                    <div class="meta">
+                        @(farmer ? "Buyer" : "Farmer"):
+                        @(other?.FullName ?? "Unknown")
+                        · @o.CreatedAt.ToString("dd MMM yyyy, HH:mm")
+                    </div>
+
+                    @if (it != null)
+                    {
+                        <div class="meta">
+                            @it.ProduceName ·
+                            @it.Quantity.ToString("0.##") @it.Unit ×
+                            ₹@it.AgreedUnitPrice.ToString("0.##")
+                        </div>
+                    }
                 </div>
 
-                @if (it != null)
+                <div class="otot">
+                    ₹@o.TotalAmount.ToString("N2")
+                </div>
+
+            </div>
+
+            <partial name="_OrderTimeline" model="o" />
+
+            @* <div class="nowbox">
+                <b>
+                    @(o.Status == OrderStatus.Placed ||
+                      o.Status == OrderStatus.Accepted
+                        ? "What now?"
+                        : "Status")
+                </b>
+
+                @Say(o, farmer)
+
+                @if (!string.IsNullOrEmpty(o.StatusNote) &&
+                    (o.Status == OrderStatus.Rejected ||
+                     o.Status == OrderStatus.Cancelled ||
+                     o.Status == OrderStatus.Expired))
                 {
-                    <div class="meta">
-                        @it.ProduceName ·
-                        @it.Quantity.ToString("0.##")
-                        @it.Unit ×
-                        ₹@it.AgreedUnitPrice.ToString("0.##")
+                    <div class="small mt-1">
+                        Reason: @o.StatusNote
                     </div>
                 }
+            </div> *@
 
-            </div>
+            @{ var bg = Big(o, farmer); }
+            <div class="bigst @bg.Item3"><span class="bi2" aria-hidden="true">@bg.Item1</span><b>@bg.Item2</b></div>
+            @if (!string.IsNullOrEmpty(o.StatusNote) && (o.Status == OrderStatus.Rejected || o.Status == OrderStatus.Cancelled || o.Status == OrderStatus.Expired)) { <div class="reasonchip">💬 @o.StatusNote</div> }
+            <details class="more"><summary>What does this mean?</summary><div class="nowbox">@Say(o, farmer)</div></details>
 
-            <div class="otot">
-                ₹@o.TotalAmount.ToString("N2")
-            </div>
+            @if (showContact)
+            {
+                <div class="contact">
 
-        </div>
+                    <div>
+                        <small>@(farmer ? "Buyer" : "Farmer") contact</small>
 
-        @if (step >= 0)
-        {
-            <ol class="tl"
-                aria-label="Order progress: @o.Status"
-                style="--p:@(step * 50)%">
+                        <b>@other!.FullName</b>
 
-                <div class="tl-track" aria-hidden="true">
-                    <i></i>
+                        <span>
+                            📞 @phone
+
+                            @(farmer &&
+                              lg != null &&
+                              !string.IsNullOrEmpty(lg.DeliveryLocation)
+                                ? " · deliver to " + lg.DeliveryLocation
+                                : "")
+
+                            @(!farmer &&
+                              lg != null &&
+                              !string.IsNullOrEmpty(lg.PickupLocation)
+                                ? " · pickup at " + lg.PickupLocation
+                                : "")
+                        </span>
+                    </div>
+
+                    <div class="d-flex gap-2 flex-wrap">
+
+                        <a class="btn-sm-fc" href="tel:@digits">
+                            📞 Call
+                        </a>
+
+                        <a class="btn-sm-fc"
+                           href="https://wa.me/@wa"
+                           target="_blank"
+                           rel="noopener">
+                            💬 WhatsApp
+                        </a>
+
+                    </div>
+
                 </div>
+            }
 
-                @for (var i = 0; i < 3; i++)
+            @if (o.Status == OrderStatus.Accepted)
+            {
+                <div class="paynote">
+                    💵
+                    @(farmer
+                        ? "Collect ₹" + o.TotalAmount.ToString("N2") +
+                          " from the buyer when the goods arrive (cash or UPI)."
+                        : "Pay ₹" + o.TotalAmount.ToString("N2") +
+                          " directly to the farmer when the goods arrive (cash or UPI). FarmConnect does not hold money.")
+                </div>
+            }
+
+            <div class="actions">
+
+                @* Farmer: Accept a newly placed order *@
+
+                @if (farmer && o.Status == OrderStatus.Placed)
                 {
-                    <li class="@(step > i ? "done" : step == i ? "now" : "")"
-                        aria-current="@(step == i ? "step" : null)">
+                    <form method="post"
+                          action="@Url.Action("UpdateStatus", "Orders")"
+                          class="actf">
 
-                        <div class="dot">
-                            @(step >= i ? names[i].Item1 : "")
-                        </div>
+                        @Html.AntiForgeryToken()
 
-                        @names[i].Item2
+                        <input type="hidden" name="id" value="@o.Id" />
+                        <input type="hidden" name="status" value="Accepted" />
 
-                    </li>
+                        <button type="submit" class="btn-sm-fc go">
+                            ✅ Accept order
+                        </button>
+
+                    </form>
+
+                    @* Farmer: Decline a newly placed order *@
+
+                    <form method="post"
+                          action="@Url.Action("UpdateStatus", "Orders")"
+                          class="actf"
+                          data-confirm="Decline this order? The buyer will be told your reason.">
+
+                        @Html.AntiForgeryToken()
+
+                        <input type="hidden" name="id" value="@o.Id" />
+                        <input type="hidden" name="status" value="Rejected" />
+
+                        <select name="reason"
+                                class="form-select form-select-sm"
+                                aria-label="Reason for declining"
+                                required>
+
+                            @foreach (var r in declineWhy)
+                            {
+                                <option value="@r">@r</option>
+                            }
+
+                        </select>
+
+                        <button type="submit" class="btn-sm-fc danger">
+                            Decline
+                        </button>
+
+                    </form>
                 }
 
-            </ol>
-        }
-        else
-        {
-            <div class="oend">
-                @(o.Status == OrderStatus.Rejected
-                    ? "❌ This order was rejected. Reserved stock was released."
-                    : "🚫 This order was cancelled. Reserved stock was released.")
+                @* Farmer: Handover, self-deliver or cancel an accepted order *@
+
+                @if (farmer && o.Status == OrderStatus.Accepted && !shipped)
+                {
+                    @if (lg != null && lg.BookingStatus == BookingStatus.Assigned)
+                    {
+                        <form method="post"
+                              action="@Url.Action("Handover", "Orders")"
+                              class="actf"
+                              data-confirm="Confirm that you have handed the goods over?">
+
+                            @Html.AntiForgeryToken()
+
+                            <input type="hidden" name="id" value="@o.Id" />
+
+                            <button type="submit" class="btn-sm-fc go">
+                                📦 I handed over the goods
+                            </button>
+
+                        </form>
+                    }
+
+                    @if (lg != null && lg.BookingStatus == BookingStatus.PendingAssignment)
+                    {
+                        <form method="post"
+                              action="@Url.Action("SelfDeliver", "Orders")"
+                              class="actf"
+                              data-confirm="You will deliver these goods yourself?">
+
+                            @Html.AntiForgeryToken()
+
+                            <input type="hidden" name="id" value="@o.Id" />
+
+                            <button type="submit" class="btn-sm-fc">
+                                🚜 I will deliver myself
+                            </button>
+
+                        </form>
+                    }
+
+                    <form method="post"
+                          action="@Url.Action("UpdateStatus", "Orders")"
+                          class="actf"
+                          data-confirm="Cancel this order? The buyer will be told your reason.">
+
+                        @Html.AntiForgeryToken()
+
+                        <input type="hidden" name="id" value="@o.Id" />
+                        <input type="hidden" name="status" value="Cancelled" />
+
+                        <select name="reason"
+                                class="form-select form-select-sm"
+                                aria-label="Reason for cancellation"
+                                required>
+
+                            @foreach (var r in cancelWhy)
+                            {
+                                <option value="@r">@r</option>
+                            }
+
+                        </select>
+
+                        <button type="submit" class="btn-sm-fc danger">
+                            Cancel order
+                        </button>
+
+                    </form>
+                }
+
+                @* Buyer: Cancel an order that has not been accepted *@
+
+                @if (buyer && o.Status == OrderStatus.Placed)
+                {
+                    <form method="post"
+                          action="@Url.Action("UpdateStatus", "Orders")"
+                          class="actf"
+                          data-confirm="Cancel this order?">
+
+                        @Html.AntiForgeryToken()
+
+                        <input type="hidden" name="id" value="@o.Id" />
+                        <input type="hidden" name="status" value="Cancelled" />
+
+                        <button type="submit" class="btn-sm-fc danger">
+                            Cancel my order
+                        </button>
+
+                    </form>
+                }
+
+                @* Buyer: Confirm receipt after goods have been shipped *@
+
+                @if (buyer && o.Status == OrderStatus.Accepted && shipped)
+                {
+                    <form method="post"
+                          action="@Url.Action("UpdateStatus", "Orders")"
+                          class="actf"
+                          data-confirm="Confirm that you received the goods? Then pay the farmer directly.">
+
+                        @Html.AntiForgeryToken()
+
+                        <input type="hidden" name="id" value="@o.Id" />
+                        <input type="hidden" name="status" value="Completed" />
+
+                        <button type="submit" class="btn-sm-fc go">
+                            ✅ I received the goods
+                        </button>
+
+                    </form>
+                }
+
             </div>
-        }
 
-        <div>
+        </article>
+    }
 
-            @* Farmer: Accept or Reject *@
-
-            @if (farmer && o.Status == OrderStatus.Placed)
-            {
-                <form method="post"
-                      action="@Url.Action("UpdateStatus", "Orders")"
-                      class="d-inline">
-
-                    @Html.AntiForgeryToken()
-
-                    <input type="hidden" name="id" value="@o.Id" />
-                    <input type="hidden" name="status" value="Accepted" />
-
-                    <button class="btn-sm-fc">
-                        Accept
-                    </button>
-
-                </form>
-
-                <form method="post"
-                      action="@Url.Action("UpdateStatus", "Orders")"
-                      class="d-inline">
-
-                    @Html.AntiForgeryToken()
-
-                    <input type="hidden" name="id" value="@o.Id" />
-                    <input type="hidden" name="status" value="Rejected" />
-
-                    <button class="btn-sm-fc danger">
-                        Reject
-                    </button>
-
-                </form>
-            }
-
-            @* Farmer: Complete or Cancel *@
-
-            @if (farmer && o.Status == OrderStatus.Accepted)
-            {
-                <form method="post"
-                      action="@Url.Action("UpdateStatus", "Orders")"
-                      class="d-inline">
-
-                    @Html.AntiForgeryToken()
-
-                    <input type="hidden" name="id" value="@o.Id" />
-                    <input type="hidden" name="status" value="Completed" />
-
-                    <button class="btn-sm-fc">
-                        Mark completed
-                    </button>
-
-                </form>
-
-                <form method="post"
-                      action="@Url.Action("UpdateStatus", "Orders")"
-                      class="d-inline">
-
-                    @Html.AntiForgeryToken()
-
-                    <input type="hidden" name="id" value="@o.Id" />
-                    <input type="hidden" name="status" value="Cancelled" />
-
-                    <button class="btn-sm-fc danger">
-                        Cancel
-                    </button>
-
-                </form>
-            }
-
-            @* Buyer: Cancel order *@
-
-            @if (buyer && o.Status == OrderStatus.Placed)
-            {
-                <form method="post"
-                      action="@Url.Action("UpdateStatus", "Orders")"
-                      class="d-inline">
-
-                    @Html.AntiForgeryToken()
-
-                    <input type="hidden" name="id" value="@o.Id" />
-                    <input type="hidden" name="status" value="Cancelled" />
-
-                    <button class="btn-sm-fc danger">
-                        Cancel order
-                    </button>
-
-                </form>
-            }
-
+    @if (!orders.Any())
+    {
+        <div class="emptyx">
+            <span>📭</span>
+            <h3>No orders yet</h3>
+            <p>
+                @(farmer
+                    ? "When a buyer orders your produce it appears here."
+                    : "Find produce in the marketplace and place your first order.")
+            </p>
         </div>
-
-    </article>
-}
-
-@if (!Model.Any())
-{
-    <div class="empty">
-        No orders yet.
-    </div>
-}
+    }
 
 </div>
+
+@section Scripts {
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+    <script src="~/js/viz.js" asp-append-version="true"></script>
+
+    <script>
+        fcViz(@Html.Raw(cfg));
+    </script>
+}

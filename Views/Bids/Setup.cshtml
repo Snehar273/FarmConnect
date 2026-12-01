@@ -1,0 +1,31 @@
+@model Listing
+@{
+  ViewData["Title"] = "Bidding settings"; var enabled = (bool)ViewBag.Enabled; var l = Model; var inv = CultureInfo.InvariantCulture;
+  string Fmt(DateTime? u) => u.HasValue ? Tz.LocalOf(u.Value).ToString("yyyy-MM-ddTHH:mm") : "";
+}
+@if (!enabled) { <div class="notice warn">Bidding is switched off by the administrator. You can turn it off here, but not on.</div> }
+<div class="dg">
+  <form method="post" class="cb c7 reveal" asp-action="Setup" asp-route-id="@l.Id">
+    <h3>@l.Produce.Emoji @l.Produce.Name @(string.IsNullOrEmpty(l.Variety) ? "" : "· " + l.Variety)</h3>
+    <p class="cap">Listed at ₹@l.PricePerUnit.ToString("0.##") per @l.Unit · @l.QuantityAvailable.ToString("0.##") @l.Unit available</p>
+    <label class="sw"><input type="checkbox" name="IsBiddingEnabled" value="true" @(l.IsBiddingEnabled ? "checked" : "") /><span class="knob"></span><span><b>Let buyers send offers on this produce</b></span></label>
+    <input type="hidden" name="IsBiddingEnabled" value="false" />
+    <div class="row g-3 mt-1">
+      <div class="col-md-6"><label for="sp">Lowest offer you will see (₹ per @l.Unit)</label><input id="sp" name="StartingBidPrice" type="number" step="0.01" min="0.01" class="form-control" value="@(l.StartingBidPrice?.ToString(inv) ?? (l.PricePerUnit * 0.9m).ToString("0.##", inv))" /><small class="text-muted">Offers below this are blocked.</small></div>
+      <div class="col-md-6"><label for="mp">Never accept below (optional, ₹)</label><input id="mp" name="MinimumBidPrice" type="number" step="0.01" min="0.01" class="form-control" value="@l.MinimumBidPrice?.ToString(inv)" /><small class="text-muted">Must not be lower than the lowest offer.</small></div>
+      <div class="col-md-6"><label for="bs">Opens (optional)</label><input id="bs" name="BiddingStartAt" type="datetime-local" class="form-control" value="@Fmt(l.BiddingStartAt)" /><small class="text-muted">Empty means now.</small></div>
+      <div class="col-md-6"><label for="be">Closes</label><input id="be" name="BiddingEndAt" type="datetime-local" class="form-control" value="@Fmt(l.BiddingEndAt)" />
+        <div class="quick mt-1"><button type="button" data-addh="6">+6 hours</button><button type="button" data-addh="24">+1 day</button><button type="button" data-addh="72">+3 days</button><button type="button" data-addh="168">+1 week</button></div></div>
+    </div>
+    <div class="mt-4 d-flex gap-2 flex-wrap"><button class="btn-fc shine">SAVE BIDDING SETTINGS</button><a class="btn-fc-ghost" asp-action="Manage">Cancel</a></div>
+  </form>
+  <div class="c5 reveal">
+    <div class="cb"><h3>What buyers will see</h3><p class="cap">Updates as you type.</p>
+      <div class="pvcard" id="pv"><span class="pv-ribbon">🔨 Bids open</span><div class="pv-e">@l.Produce.Emoji</div><b class="serif fs-4">@l.Produce.Name</b>
+        <div class="pv-row"><span>Listed price</span><b>₹@l.PricePerUnit.ToString("0.##")</b></div>
+        <div class="pv-row"><span>Lowest offer</span><b id="pvp">₹0</b></div>
+        <div class="pv-row"><span>Closes</span><b id="pvc">choose a time</b></div></div></div>
+    <div class="cb mt-3"><h3>How bidding works</h3>
+      <ol class="how"><li style="--i:0"><b>You open bidding</b><span>Choose a lowest offer and a closing time.</span></li><li style="--i:1"><b>Buyers send offers</b><span>Each buyer names a price and a quantity.</span></li><li style="--i:2"><b>You choose</b><span>Accept any offer, not only the highest.</span></li><li style="--i:3"><b>An order is created</b><span>At the accepted price, with transport booked.</span></li></ol></div>
+  </div>
+</div>

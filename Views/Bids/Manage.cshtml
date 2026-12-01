@@ -1,0 +1,72 @@
+@model BidBoard
+@{
+  ViewData["Title"] = "Bids"; var enabled = (bool)ViewBag.Enabled; var now = DateTime.UtcNow;
+  var open = Model.Listings.Where(l => l.IsBiddingEnabled).ToList(); var others = Model.Listings.Where(l => !l.IsBiddingEnabled && l.Status == ListingStatus.Active).ToList();
+  int pendTot = Model.Bids.Count(b => b.BidStatus == BidStatus.Pending), accTot = Model.Bids.Count(b => b.BidStatus == BidStatus.Accepted);
+  decimal accVal = Model.Bids.Where(b => b.BidStatus == BidStatus.Accepted).Sum(b => b.BidAmount * b.RequestedQuantity);
+  var past = Model.Bids.Where(b => b.BidStatus != BidStatus.Pending).Take(30).ToList();
+}
+@if (!enabled) { <div class="notice warn">Bidding is switched off by the administrator. You can still turn bidding off on a listing, and normal orders keep working.</div> }
+<div class="notice info">💡 <b>How it works:</b> turn bidding on for a listing, buyers send offers, and <b>you choose</b> which ones to accept. Decide before the closing time. After that, waiting offers expire.</div>
+<div class="kgrid">
+  <div class="kcard reveal" data-tilt style="--c:var(--p2)"><span class="orb">🔨</span><small>Listings open for bids</small><b data-count="@open.Count">0</b><i class="kline"></i></div>
+  <div class="kcard reveal" data-tilt style="--c:var(--amber)"><span class="orb">⏳</span><small>Offers waiting for you</small><b data-count="@pendTot">0</b><i class="kline"></i></div>
+  <div class="kcard reveal" data-tilt style="--c:var(--p)"><span class="orb">🎉</span><small>Offers accepted</small><b data-count="@accTot">0</b><i class="kline"></i></div>
+  <div class="kcard reveal" data-tilt style="--c:var(--terra)"><span class="orb">💰</span><small>Value of accepted offers</small><b data-count="@accVal.ToString(CultureInfo.InvariantCulture)" data-dec="0" data-pre="₹">₹0</b><i class="kline"></i></div>
+</div>
+@foreach (var l in open)
+{
+  var pend = Model.Bids.Where(b => b.ListingId == l.Id && b.BidStatus == BidStatus.Pending).OrderByDescending(b => b.BidAmount).ToList();
+  var maxP = Math.Max(l.PricePerUnit, pend.Any() ? pend.Max(b => b.BidAmount) : 0m); if (maxP <= 0) maxP = 1;
+  var listPct = (l.PricePerUnit / maxP * 100m).ToString("0.#", CultureInfo.InvariantCulture);
+  <section class="bl reveal">
+    <div class="bl-h"><span class="bc-e" aria-hidden="true">@l.Produce.Emoji</span>
+      <div><h3>@l.Produce.Name @(string.IsNullOrEmpty(l.Variety) ? "" : "· " + l.Variety)</h3><small class="text-muted">Listed at ₹@l.PricePerUnit.ToString("0.##") per @l.Unit · @l.QuantityAvailable.ToString("0.##") @l.Unit available · lowest offer ₹@Math.Max(l.StartingBidPrice ?? 0m, l.MinimumBidPrice ?? 0m).ToString("0.##")</small></div>
+      <div class="ms-auto text-end"><small class="text-muted d-block">Closes in</small><b class="cd" data-end="@Tz.Iso(l.BiddingEndAt.Value)">…</b></div></div>
+    <div class="tbar" data-start="@Tz.Iso(l.BiddingStartAt ?? l.CreatedAt.ToUniversalTime())" data-end="@Tz.Iso(l.BiddingEndAt.Value)"><i></i></div>
+    @if (pend.Any())
+    {
+      <div class="ladder" aria-label="Offers compared with the listed price">
+        <div class="lmark" style="left:@listPct%"><span>Listed price</span></div>
+        @for (var i = 0; i < pend.Count; i++)
+        {
+          var b = pend[i]; var w = (b.BidAmount / maxP * 100m).ToString("0.#", CultureInfo.InvariantCulture);
+          var diff = l.PricePerUnit == 0 ? 0m : (b.BidAmount - l.PricePerUnit) / l.PricePerUnit * 100m; var after = l.QuantityAvailable - b.RequestedQuantity;
+          <div class="lrow @(i == 0 ? "top" : "")" style="--i:@i">
+            <div class="lwho"><b>@b.Buyer.FullName @if (b.CreatedAt > now.AddMinutes(-10)) { <span class="newb">NEW</span> }</b><small>@(i == 0 ? "🏆 Highest price · " : "")₹@b.BidAmount.ToString("0.##") × @b.RequestedQuantity.ToString("0.##") @l.Unit = ₹@((b.BidAmount * b.RequestedQuantity).ToString("N0"))</small></div>
+            <div class="lbarw"><div class="lbar" style="--w:@w%"><span class="@(diff >= 0 ? "up" : "dn")">@(diff >= 0 ? "+" : "−")@Math.Abs(diff).ToString("0")%</span></div></div>
+            <div class="lact">
+              @if (after < 0) { <small class="text-muted">Not enough stock</small> }
+              else { <form method="post" asp-action="Accept" asp-route-id="@b.BidId" data-confirm="Accept this offer? An order for ₹@((b.BidAmount * b.RequestedQuantity).ToString("N0")) will be created and @b.RequestedQuantity.ToString("0.##") @l.Unit reserved."><button class="btn-sm-fc go">Accept</button></form> }
+              <form method="post" asp-action="Reject" asp-route-id="@b.BidId" data-confirm="Reject this offer?"><button class="btn-sm-fc danger">Reject</button></form>
+            </div>
+          </div>
+        }
+      </div>
+    }
+    else { <div class="allgood"><span>⏳</span><p>No offers yet. Buyers will see “Bids open” on your listing.</p></div> }
+    <div class="d-flex gap-2 flex-wrap mt-2">
+      <a class="btn-sm-fc" asp-action="Setup" asp-route-id="@l.Id">⚙ Change bidding settings</a>
+      <form method="post" asp-action="Close" asp-route-id="@l.Id" data-confirm="Close bidding now? Waiting offers will be cancelled and buyers told."><button class="btn-sm-fc danger">Close bidding now</button></form>
+    </div>
+  </section>
+}
+@if (!open.Any()) { <div class="emptyx"><span>🔨</span><h3>No listing is open for bids</h3><p>Pick one of your listings below and turn bidding on.</p></div> }
+@if (others.Any())
+{
+  <h2 class="sec h2x reveal">Open a listing for bids</h2>
+  <div class="tiles">
+    @foreach (var l in others)
+    {
+      <div class="tile reveal" data-tilt><div class="ti2">@l.Produce.Emoji</div><h3>@l.Produce.Name</h3><p>₹@l.PricePerUnit.ToString("0.##") per @l.Unit · @l.QuantityAvailable.ToString("0.##") @l.Unit</p>
+        @if (enabled) { <a class="btn-sm-fc mt-2" asp-action="Setup" asp-route-id="@l.Id">Turn bidding on →</a> }</div>
+    }
+  </div>
+}
+@if (past.Any())
+{
+  <h2 class="sec h2x reveal">Earlier offers</h2>
+  <div class="table-wrap reveal"><table class="fc-table"><thead><tr><th>When</th><th>Buyer</th><th>Offer</th><th>Quantity</th><th>Status</th></tr></thead><tbody>
+  @foreach (var b in past) { <tr><td>@Tz.LocalOf(b.CreatedAt).ToString("dd MMM, hh:mm tt")</td><td>@b.Buyer.FullName</td><td>₹@b.BidAmount.ToString("0.##")</td><td>@b.RequestedQuantity.ToString("0.##")</td><td><span class="st st-@b.BidStatus">@b.BidStatus</span></td></tr> }
+  </tbody></table></div>
+}

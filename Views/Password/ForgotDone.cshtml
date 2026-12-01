@@ -1,0 +1,8 @@
+@{ ViewData["Title"] = "Request sent"; }
+<div class="donebox reveal">
+  <svg class="bigck" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M14 27l8 8 16-17"/></svg>
+  <h2>Request sent</h2>
+  <p>If that email belongs to an account, the admin has been told. They will share a reset link with you. It works once and stays valid for 1 hour.</p>
+  <p class="small text-muted">For your privacy we show this message whether or not the email exists.</p>
+  <a class="btn-fc" asp-controller="Account" asp-action="Login">Back to login</a>
+</div>
