@@ -1,0 +1,58 @@
+@model SpendVm
+@using FarmConnect.Controllers
+@using System.Globalization
+@{
+ViewData["Title"] = "My Spending";
+var inv = CultureInfo.InvariantCulture;
+var all = Model.Spent + Model.Pending;
+int spentPct = all <= 0 ? 0 : (int)Math.Round(Model.Spent * 100 / all), pendPct = all <= 0 ? 0 : 100 - spentPct;
+var top = Model.ByProduce.FirstOrDefault();
+}
+<link rel="stylesheet" href="~/css/pages.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/viz.css" asp-append-version="true" />
+
+<div class="pills reveal">
+@foreach (var p in new[] { ("week", "7 days"), ("month", "30 days"), ("year", "12 months"), ("all", "All time") })
+{
+    <a class="@(Model.Period == p.Item1 ? "on" : "")" asp-action="Index" asp-route-period="@p.Item1">@p.Item2</a>
+}
+</div>
+<p class="small text-muted">@Model.Label · only completed orders count as spent. Orders still waiting are shown separately.</p>
+
+<div class="kgrid">
+<div class="kcard reveal" data-tilt style="--c:var(--terra)"><span class="orb">💸</span><small>You spent</small><b data-count="@Model.Spent.ToString(inv)" data-dec="2" data-pre="₹">₹0</b><i class="kline"></i></div>
+<div class="kcard reveal" data-tilt style="--c:var(--p)"><span class="orb">📦</span><small>Orders received</small><b data-count="@Model.Orders.Count">0</b><span class="sub">avg ₹@Model.Average.ToString("N0") per order</span><i class="kline"></i></div>
+<div class="kcard reveal" data-tilt style="--c:var(--amber)"><span class="orb">⏳</span><small>Still on the way</small><b data-count="@Model.Pending.ToString(inv)" data-dec="2" data-pre="₹">₹0</b><span class="sub">@Model.PendingCount order(s) not completed yet</span><i class="kline"></i></div>
+</div>
+
+@if (Model.Orders.Any())
+{
+<div class="chipsx">
+@if (top != null) { <div class="insight" style="--i:0"><span class="ie">🛒</span><div><b>@top.Name</b><small>You buy this most · ₹@top.Amount.ToString("N0")</small></div></div> }
+@if (Model.ByFarmer.Count > 0) { <div class="insight" style="--i:1"><span class="ie">🧑‍🌾</span><div><b>@Model.ByFarmer[0].Name</b><small>Top farmer · ₹@Model.ByFarmer[0].Amount.ToString("N0")</small></div></div> }
+@if (Model.BestDay != null) { <div class="insight" style="--i:2"><span class="ie">📅</span><div><b>@Model.BestDay</b><small>Biggest spend · ₹@Model.BestDayAmount.ToString("N0")</small></div></div> }
+</div>
+}
+
+<div class="dg">
+<div class="cb c8 reveal"><h3>Spending over time</h3><p class="cap">Bars: money spent. Line: running total (₹).</p><div class="cv tall"><canvas id="cSpend" role="img" aria-label="Spending over time"></canvas></div></div>
+<div class="cb c4 reveal"><h3>Spent vs waiting</h3><p class="cap">Completed money and orders still open.</p>
+<div class="pbar"><div class="lab"><span>✅ Spent</span><b>₹@Model.Spent.ToString("N0")</b></div><div class="tr"><i style="--w:@spentPct%"></i></div></div>
+<div class="pbar"><div class="lab"><span>⏳ Waiting</span><b>₹@Model.Pending.ToString("N0")</b></div><div class="tr"><i style="--w:@pendPct%"></i></div></div>
+<a class="btn-sm-fc mt-2" asp-controller="Orders" asp-action="Index">📦 Track my orders</a></div>
+<div class="cb c6 reveal"><h3>What you buy</h3><p class="cap">Spending by produce.</p><div class="cv"><canvas id="cProd" role="img" aria-label="Spending by produce"></canvas></div></div>
+<div class="cb c6 reveal"><h3>Your farmers</h3><p class="cap">Who you spend most with.</p><div class="cv"><canvas id="cFarm" role="img" aria-label="Spending by farmer"></canvas></div></div>
+</div>
+
+<h2 class="sec h2x reveal">Completed orders</h2>
+<div class="table-wrap reveal"><table class="fc-table"><thead><tr><th>Order</th><th>Date</th><th>Farmer</th><th>Item</th><th>Qty</th><th>Amount</th></tr></thead><tbody>
+@foreach (var o in Model.Orders) { foreach (var i in o.Items) {
+<tr><td><b>@o.OrderNo</b></td><td>@((o.CompletedAt ?? o.CreatedAt).ToString("dd MMM yyyy"))</td><td>@o.Farmer?.FullName</td><td>@i.ProduceName</td><td>@i.Quantity.ToString("0.##") @i.Unit</td><td>₹@((i.Quantity * i.AgreedUnitPrice).ToString("N2"))</td></tr> } }
+@if (!Model.Orders.Any()) { <tr><td colspan="6" class="text-center text-muted py-4">🛒 No completed orders in this period yet.</td></tr> }
+</tbody></table></div>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="~/js/viz.js" asp-append-version="true"></script>
+<script>fcViz(@Html.Raw(Model.Chart));</script>
+}

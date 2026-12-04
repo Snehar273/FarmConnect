@@ -2,13 +2,11 @@
 bin/
 obj/
 
-# Visual Studio
+# Visual Studio / VS Code
 .vs/
+.vscode/
 *.user
 *.suo
-
-# VS Code
-.vscode/
 
 # Logs
 *.log
@@ -17,9 +15,8 @@ obj/
 .env
 .env.*
 !.env.example
-
-# Development configuration containing secrets
 appsettings.Development.json
+appsettings.*.local.json
 secrets.json
 
 # Publish output
@@ -30,9 +27,6 @@ artifacts/
 Thumbs.db
 .DS_Store
 
-
-
-wwwroot/uploads/*
-!wwwroot/uploads/.gitkeep
-appsettings.*.local.json
-secrets.json
+# Uploaded images
+**/wwwroot/uploads/*
+!**/wwwroot/uploads/.gitkeep

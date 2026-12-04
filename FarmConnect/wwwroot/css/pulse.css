@@ -1,0 +1,26 @@
+/* ===== Marketplace Market Pulse (Harvest Earth variables) ===== */
+@keyframes pp-run{to{transform:translateX(-50%)}}
+@keyframes pp-pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
+@keyframes pp-bob{50%{transform:translateY(-6px)}}
+.pp-ticker{overflow:hidden;border-radius:22px;border:1px solid var(--line);background:var(--card);box-shadow:var(--sh);padding:.7rem 0;margin-bottom:1rem;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+.pp-track{display:flex;gap:12px;width:max-content;animation:pp-run 38s linear infinite}
+.pp-ticker:hover .pp-track,.pp-ticker:focus-within .pp-track{animation-play-state:paused}
+.pp-card{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:.6rem;align-items:center;min-width:170px;padding:.55rem .9rem;border-radius:16px;border:2px solid var(--line);background:var(--bg);text-decoration:none;color:var(--text);transition:transform .3s,border-color .3s}
+.pp-card:hover{transform:translateY(-4px);border-color:var(--amber);color:var(--text)}
+.pp-card.on{border-color:var(--p2);background:color-mix(in srgb,var(--p2) 14%,var(--card))}
+.pp-card .e{grid-row:1/3;font-size:2rem;animation:pp-bob 3.5s ease-in-out infinite}
+.pp-card b{font-size:.8rem;line-height:1.1}
+.pp-card em{font-style:normal;font-family:'Cormorant Garamond',serif;font-weight:700;font-size:1.25rem;display:none}
+.pp-card i{font-style:normal;font-size:.78rem;font-weight:700;color:var(--mute)}
+.pp-card i.up{color:var(--p2)}.pp-card i.dn{color:var(--terra)}
+.pp-card em{display:inline;grid-column:2}
+.pp-head{display:flex;gap:.9rem;align-items:center;flex-wrap:wrap;margin-bottom:.6rem}
+.pp-big{font-size:3.2rem;animation:pp-bob 4s ease-in-out infinite}
+.pp-head h3{margin:0}
+.pp-price b{font-family:'Cormorant Garamond',serif;font-size:2.6rem;line-height:1;color:var(--p2)}
+.pp-price small{display:block;color:var(--mute);font-size:.72rem}
+.pp-chips{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.pp-pill{font-size:.7rem;font-weight:700;padding:.25rem .65rem;border-radius:999px;background:var(--soft);color:var(--text);animation:pp-pop .5s both}
+.pp-pill.redis{background:color-mix(in srgb,var(--p2) 22%,transparent);color:var(--p2)}
+.pp-pill.warn{background:color-mix(in srgb,var(--amber) 28%,transparent)}
+@media(prefers-reduced-motion:reduce){.pp-track,.pp-card .e,.pp-big,.pp-pill{animation:none!important}.pp-ticker{overflow-x:auto}}

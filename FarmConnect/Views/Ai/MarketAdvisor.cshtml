@@ -1,0 +1,177 @@
+@model AdvisorVm
+@using System.Globalization
+@{
+ViewData["Title"] = "AI Market Advisor";
+var inv = CultureInfo.InvariantCulture;
+var x = Model.Result;
+string TIcon(string t) => t switch { "Increasing" => "📈", "Decreasing" => "📉", "Stable" => "➡️", _ => "❔" };
+string TWord(string t) => t switch { "Increasing" => "Rising", "Decreasing" => "Falling", "Stable" => "Steady", _ => "No trend" };
+string Rs(decimal v) => "₹" + v.ToString("#,0.##", inv);
+}
+<link rel="stylesheet" href="~/css/pages.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/viz.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/ai.css" asp-append-version="true" />
+
+<form method="get" asp-controller="Ai" asp-action="MarketAdvisor" class="panel ai-form reveal" data-advise>
+    <div class="ai-step"><span class="ai-n">1</span><h3>Pick your produce</h3></div>
+    <div class="ai-tiles" role="radiogroup" aria-label="Produce">
+        @foreach (var p in Model.Produce)
+        {
+            <label class="ai-tile"><input type="radio" name="produceId" value="@p.ProduceId" checked="@(Model.ProduceId == p.ProduceId)" required /><span class="e">@p.Emoji</span><b>@p.Name</b></label>
+        }
+    </div>
+
+    <div class="ai-two">
+        <div>
+            <div class="ai-step"><span class="ai-n">2</span><h3>How many kg?</h3></div>
+            <div class="ai-qty" data-qty>
+                <button type="button" data-d="-10" aria-label="Less">−</button>
+                <input type="number" name="quantity" min="1" max="100000" step="any" value="@Model.Quantity.ToString("0.##", inv)" required aria-label="Quantity in kg" />
+                <button type="button" data-d="10" aria-label="More">+</button>
+            </div>
+            <div class="qchips">
+                @foreach (var n in new[] { 50, 100, 500, 1000 }) { <button type="button" class="qchip" data-set="@n">@n kg</button> }
+            </div>
+        </div>
+        <div>
+            <div class="ai-step"><span class="ai-n">3</span><h3>Where are you?</h3></div>
+            <div class="ai-places" role="radiogroup" aria-label="Your location">
+                @foreach (var l in Model.Locations)
+                {
+                    <label><input type="radio" name="location" value="@l" checked="@string.Equals(Model.Location, l, StringComparison.OrdinalIgnoreCase)" required /><span>📍 @l</span></label>
+                }
+            </div>
+        </div>
+    </div>
+    <button type="submit" class="btn-fc ai-go">✨ GET AI RECOMMENDATION</button>
+</form>
+
+<div class="ai-load" data-load hidden role="status">
+    <div class="ai-road"><span>🚚</span></div>
+    <p>Comparing market prices…</p>
+</div>
+
+@if (Model.Error != null) { <div class="flash mt-3" role="alert">⚠️ @Model.Error</div> }
+
+@if (x != null)
+{
+    var maxAmount = Math.Max(1m, x.Options.Max(o => o.NetRevenue ?? o.GrossRevenue));
+    <section id="result" class="ai-result" aria-label="Recommendation">
+        <div class="ai-win reveal">
+            <div class="ai-rays" aria-hidden="true"></div>
+            <div class="ai-win-l">
+                <span class="ai-badge">🏆 BEST MARKET FOR YOUR @x.QuantityKg.ToString("0.##") KG</span>
+                <h2>@x.Emoji @x.Market</h2>
+                <div class="ai-price"><b data-count="@x.PricePerKg.ToString(inv)" data-dec="2" data-pre="₹">₹0</b><small>per kg · 7-day average</small></div>
+                <span class="ai-trend t-@x.Trend"><i>@TIcon(x.Trend)</i> @TWord(x.Trend) @(x.ChangePercent.HasValue ? $"{x.ChangePercent:+0.#;-0.#;0}%" : "")</span>
+            </div>
+            <div class="ai-when"><span class="ai-cal">🗓️</span><small>WHEN TO SELL</small><b>@x.SellingWindow</b><p>@x.SellingTip</p></div>
+        </div>
+
+        <div class="ai-flow reveal" aria-label="Estimated money">
+            <div class="ai-box"><span>💰</span><small>Sale amount</small><b data-count="@x.GrossRevenue.ToString(inv)" data-dec="0" data-pre="₹">₹0</b></div>
+            <div class="ai-pipe" aria-hidden="true"><i></i><em>−</em></div>
+            <div class="ai-box warn"><span>🚚</span><small>Transport (estimate)</small>
+                @if (x.TransportCost.HasValue) { <b data-count="@x.TransportCost.Value.ToString(inv)" data-dec="0" data-pre="₹">₹0</b> <small>@x.TransportPartner</small> }
+                else { <b>?</b><small>Not available</small> }
+            </div>
+            <div class="ai-pipe" aria-hidden="true"><i></i><em>=</em></div>
+            <div class="ai-box good"><span>🌾</span><small>You may get</small>
+                @if (x.NetRevenue.HasValue) { <b class="@(x.NetRevenue < 0 ? "dn" : "")" data-count="@x.NetRevenue.Value.ToString(inv)" data-dec="0" data-pre="₹">₹0</b> }
+                else { <b>?</b><small>Add transport cost yourself</small> }
+            </div>
+        </div>
+        <p class="ai-note">An estimate from past prices. Not a guaranteed earning.</p>
+
+        <div class="dg">
+            <div class="cb c8 reveal"><h3>Why this market?</h3>
+                <div class="ai-why">
+                    @for (var i = 0; i < x.Reasons.Count; i++) { <div style="--i:@i"><span>@x.Reasons[i].Icon</span><p>@x.Reasons[i].Text</p></div> }
+                </div>
+                @foreach (var w in x.Warnings) { <div class="ai-warn">⚠️ @w</div> }
+            </div>
+            <div class="cb c4 reveal ai-conf c-@x.Confidence"><h3>Data quality</h3>
+                <svg class="gauge" viewBox="0 0 120 120" data-v="@x.ConfidenceScore" role="img" aria-label="Data quality @x.Confidence"><circle class="bg" cx="60" cy="60" r="50" /><circle class="fg" cx="60" cy="60" r="50" pathLength="100" /><text x="60" y="68" text-anchor="middle">@(x.Confidence == "High" ? "😊" : x.Confidence == "Medium" ? "🙂" : "🤔")</text></svg>
+                <b class="serif fs-3">@x.Confidence</b>
+                <p class="cap">Prices up to @x.DataUpTo.ToString("dd MMM yyyy")</p>
+            </div>
+        </div>
+
+        <h2 class="sec h2x reveal">Compare markets</h2>
+        <div class="ai-ranks">
+            @foreach (var o in x.Options)
+            {
+                var amount = o.NetRevenue ?? o.GrossRevenue;
+                var pct = (int)Math.Clamp(Math.Round(amount / maxAmount * 100), 0, 100);
+                <div class="ai-rank reveal @(o.Rank == 1 ? "top" : "")" data-tilt>
+                    <span class="ai-medal">@(o.Rank == 1 ? "🥇" : o.Rank == 2 ? "🥈" : o.Rank == 3 ? "🥉" : "🏪")</span>
+                    <h3>@o.Market</h3>
+                    <span class="ai-trend t-@o.Trend"><i>@TIcon(o.Trend)</i> @TWord(o.Trend)</span>
+                    <div class="pbar"><div class="lab"><span>@(o.NetRevenue.HasValue ? "After transport" : "Before transport")</span><b>@Rs(amount)</b></div><div class="tr"><i style="--w:@pct%"></i></div></div>
+                    <div class="ai-facts">
+                        <div><small>7 days</small><b>@Rs(o.PricePerKg)</b></div>
+                        <div><small>30 days</small><b>@Rs(o.Average30Days)</b></div>
+                        <div><small>Low–High</small><b>@o.Lowest.ToString("0.#")–@o.Highest.ToString("0.#")</b></div>
+                        <div><small>Transport</small><b>@(o.TransportCost.HasValue ? Rs(o.TransportCost.Value) : "?")</b></div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="cb reveal mt-3"><div class="cb-h"><div><h3>Price trends</h3><p class="cap">Daily price per kg, last 30 days of records. Higher line means better price.</p></div>
+            <div class="seg" role="group" aria-label="Chart view"><button type="button" class="on" data-chart="cAdv" data-mode="Lines" aria-pressed="true">Daily lines</button><button type="button" data-chart="cAdv" data-mode="Compare" aria-pressed="false">7-day average</button></div></div>
+            <div class="cv tall"><canvas id="cAdv" role="img" aria-label="Price trend by market"></canvas></div></div>
+
+        <div class="ai-actions reveal">
+            <button type="button" class="btn-fc" data-open-dialog="saveDlg">💾 SAVE THIS ADVICE</button>
+            <a class="btn-fc-ghost" asp-controller="Price" asp-action="Index" asp-route-produceId="@x.ProduceId">📊 Full price history</a>
+        </div>
+
+        <dialog id="saveDlg" class="ai-dlg" aria-labelledby="dlgT">
+            <span class="ai-dlg-e">💾</span>
+            <h3 id="dlgT">Save this advice?</h3>
+            <p>@x.Emoji @x.QuantityKg.ToString("0.##") kg · @x.Market · @Rs(x.PricePerKg)/kg</p>
+            <p class="cap">Saving does not place any order or sell anything.</p>
+            <form method="post" asp-controller="Ai" asp-action="Save" class="d-flex gap-2 justify-content-center">
+                <input type="hidden" name="produceId" value="@x.ProduceId" />
+                <input type="hidden" name="quantity" value="@x.QuantityKg.ToString(inv)" />
+                <input type="hidden" name="location" value="@x.FarmerLocation" />
+                <button type="submit" class="btn-fc">YES, SAVE</button>
+                <button type="button" class="btn-fc-ghost" data-close-dialog>Cancel</button>
+            </form>
+        </dialog>
+    </section>
+}
+else if (Model.Error == null)
+{
+    <div class="ai-how">
+        <div class="reveal"><span>🧺</span><b>Choose</b></div><i aria-hidden="true">➜</i>
+        <div class="reveal"><span>📊</span><b>Compare</b></div><i aria-hidden="true">➜</i>
+        <div class="reveal"><span>🏆</span><b>Sell smart</b></div>
+    </div>
+}
+
+<h2 class="sec h2x reveal">Saved advice</h2>
+@if (!Model.Saved.Any()) { <div class="allgood"><span>🔖</span><p>Nothing saved yet.</p></div> }
+<div class="ai-saved">
+    @foreach (var s in Model.Saved)
+    {
+        <div class="ai-card reveal" data-tilt>
+            <div class="d-flex justify-content-between align-items-start"><b class="serif fs-4">@s.ProduceName → @s.Market</b><span class="st">@(s.Channel == "api" ? "🤖 Agent" : "🌐 Web")</span></div>
+            <div class="ai-big">@Rs(s.NetRevenue ?? s.GrossRevenue)<small>@(s.NetRevenue.HasValue ? "after transport" : "before transport")</small></div>
+            <div class="small text-muted">@s.QuantityKg.ToString("0.##") kg · @Rs(s.PricePerKg)/kg · @TIcon(s.Trend) · 🗓️ @s.SellingWindow</div>
+            <div class="d-flex justify-content-between align-items-center mt-2"><small class="text-muted">@s.CreatedAt.ToString("dd MMM, HH:mm")</small>
+                <form method="post" asp-controller="Ai" asp-action="Delete" data-ask="Remove this saved advice?"><input type="hidden" name="id" value="@s.Id" /><button class="btn-sm-fc danger">Remove</button></form></div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="~/js/viz.js" asp-append-version="true"></script>
+<script src="~/js/ai.js" asp-append-version="true"></script>
+@if (Model.Chart != null)
+{
+    <script>fcViz({ charts: [{ id: 'cAdv', def: 'Lines', modes: @Html.Raw(Model.Chart) }] });</script>
+}
+}

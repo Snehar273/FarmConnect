@@ -1,0 +1,281 @@
+@* @model PulseVm
+@using FarmConnect.ViewComponents
+@using System.Globalization
+@{
+string Href(int id) => "?" + (string.IsNullOrEmpty(Model.BaseQuery) ? "" : Model.BaseQuery + "&") + "pulse=" + id;
+string Arrow(decimal? d) => d == null ? "•" : d > 0 ? "▲" : d < 0 ? "▼" : "•";
+string Cls(decimal? d) => d > 0 ? "up" : d < 0 ? "dn" : "";
+string TIcon(string t) => t switch { "Increasing" => "📈", "Decreasing" => "📉", "Stable" => "➡️", _ => "❔" };
+string TWord(string t) => t switch { "Increasing" => "Rising this week", "Decreasing" => "Falling this week", "Stable" => "Steady this week", _ => "Trend unknown" };
+}
+<link rel="stylesheet" href="~/css/ai.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/pulse.css" asp-append-version="true" />
+<h2 class="sec h2x reveal">Market Pulse</h2>
+@if (Model.Selected == null)
+{
+    <div class="emptyx reveal"><span>📊</span><h3>No price records yet</h3></div>
+}
+else
+{
+    var s = Model.Selected;
+    var maxM = Model.Markets.Max(m => m.Price);
+    <div class="pp-ticker reveal" aria-label="Today's prices per kg">
+        <div class="pp-track">
+            @for (var copy = 0; copy < 2; copy++)
+            {
+                foreach (var b in Model.Board)
+                {
+                    <a class="pp-card @(b.Id == s.Id ? "on" : "")" data-swap href="@Href(b.Id)" @(copy == 1 ? "aria-hidden=true tabindex=-1" : "")>
+                        <span class="e">@b.Emoji</span><b>@b.Name</b><em>₹@b.Price.ToString("0.#")</em>
+                        <i class="@Cls(b.DeltaPercent)">@Arrow(b.DeltaPercent) @(b.DeltaPercent.HasValue ? Math.Abs(b.DeltaPercent.Value).ToString("0.#") + "%" : "")</i>
+                    </a>
+                }
+            }
+        </div>
+    </div>
+
+    <div class="dg">
+        <div class="cb c8 reveal">
+            <div class="pp-head">
+                <span class="pp-big">@s.Emoji</span>
+                <div><h3>@s.Name</h3><div class="pp-price"><b>₹@s.Price.ToString("0.##")</b><small>per kg · average of all markets</small></div></div>
+                <div class="pp-chips">
+                    <span class="ai-trend t-@Model.Trend"><i>@TIcon(Model.Trend)</i> @TWord(Model.Trend)@(Model.WeekChange.HasValue ? $" {Model.WeekChange:+0.#;-0.#;0}%" : "")</span>
+                    <span class="pp-pill redis">⚡ @(Model.Served.Contains("HIT") ? "Instant (Redis)" : Model.Served.Contains("unavailable") ? "Database" : "Fresh, now cached")</span>
+                    @if (Model.Sample) { <span class="pp-pill warn">SAMPLE DATA</span> }
+                    @if (Model.AgeDays > 3) { <span class="pp-pill warn">🕒 Last price @Model.AgeDays days ago</span> }
+                </div>
+            </div>
+            <div class="chart-box"><canvas id="pulseChart" role="img" aria-label="Price per kg in each market, last 14 days"></canvas></div>
+            <p class="cap mt-2">Each line is one market. Higher is better for sellers. Last record: @s.Date.ToString("dd MMM yyyy").</p>
+            <script type="application/json" id="pulseData">@Html.Raw(Model.ChartJson)</script>
+        </div>
+        <div class="cb c4 reveal">
+            <h3>Best market today</h3>
+            <p class="cap">Newest price in each market.</p>
+            @for (var i = 0; i < Model.Markets.Count; i++)
+            {
+                var m = Model.Markets[i];
+                <div class="pbar"><div class="lab"><span>@(i == 0 ? "🏆" : "🏪") @m.Market</span><b>₹@m.Price.ToString("0.#")</b></div><div class="tr"><i style="--w:@((int)Math.Round(m.Price / maxM * 100))%"></i></div></div>
+            }
+            <div class="d-flex gap-2 flex-wrap mt-3">
+                <a class="btn-sm-fc" asp-controller="Price" asp-action="Index" asp-route-produceId="@s.Id">📊 Full history</a>
+                @if (User.IsInRole("Farmer")) { <a class="btn-sm-fc" asp-controller="Ai" asp-action="MarketAdvisor" asp-route-produceId="@s.Id">✨ Where to sell</a> }
+            </div>
+        </div>
+    </div>
+} *@
+
+
+
+
+@model FarmConnect.ViewComponents.PulseVm
+
+<section class="price-pulse">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+            <h3>Market Pulse</h3>
+            @if (Model.Selected != null)
+            {
+                <p class="text-muted mb-0">
+                    @Model.Selected.Emoji @Model.Selected.Name · Last 7 calendar days
+                </p>
+            }
+        </div>
+
+        @if (Model.Selected != null)
+        {
+            <span class="badge bg-secondary">@Model.Served</span>
+        }
+    </div>
+
+    @if (Model.Selected == null)
+    {
+        <p class="text-muted">No produce is available to display.</p>
+    }
+    else
+    {
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            @foreach (var item in Model.Board)
+            {
+                <a class="btn btn-sm @(item.Id == Model.Selected.Id ? "btn-success" : "btn-outline-secondary")"
+                   href="?@(Model.BaseQuery)&pulse=@item.Id">
+                    @item.Emoji @item.Name
+                </a>
+            }
+        </div>
+
+        @if (!Model.HasWeekData)
+        {
+            <div class="alert alert-info">
+                No price history is available for
+                <strong>@Model.Selected.Name</strong>
+                during the last 7 calendar days.
+                Try another produce or check again when new market prices are recorded.
+            </div>
+        }
+        else
+        {
+            <div class="row g-3 mb-3">
+                <div class="col-md-4">
+                    <div class="p-3 border rounded">
+                        <small class="text-muted">Latest recorded average</small>
+                        <h4>₹@Model.Selected.Price.ToString("0.##") / kg</h4>
+                        <small>@Model.Selected.Date.ToString("dd MMM yyyy")</small>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="p-3 border rounded">
+                        <small class="text-muted">Change across available days</small>
+                        <h4>
+                            @if (Model.WeekChange.HasValue)
+                            {
+                                @(Model.WeekChange.Value >= 0 ? "+" : "")
+                                @($"{Model.WeekChange.Value:0.#}%")
+                            }
+                            else
+                            {
+                                <span>Not enough data</span>
+                            }
+                        </h4>
+                        <small>Overall recorded daily average, not a forecast</small>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="p-3 border rounded">
+                        <small class="text-muted">Data freshness</small>
+                        <h4>@Model.AgeDays day(s) old</h4>
+                        <small>@(Model.Sample ? "Includes sample data" : "Check source before relying on prices")</small>
+                    </div>
+                </div>
+            </div>
+
+            @if (Model.Sample)
+            {
+                <div class="alert alert-warning">
+                    This chart includes sample data. It should not be treated as live market pricing.
+                </div>
+            }
+
+            <div class="p-3 border rounded mb-3">
+                <h5>7-day price movement by market</h5>
+                <p class="text-muted small">
+                    Each line represents one market. Prices are converted to ₹ per kg.
+                    Missing dates are left blank.
+                </p>
+                <div style="position:relative;height:340px">
+                    <canvas id="pricePulseChart"></canvas>
+                </div>
+            </div>
+
+            <h5>Market prices in the selected week</h5>
+
+            @if (Model.Markets.Count == 0)
+            {
+                <p class="text-muted">No market prices were recorded during this week.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Market</th>
+                                <th>Latest recorded price / kg</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var market in Model.Markets)
+                            {
+                                <tr>
+                                    <td>@market.Market</td>
+                                    <td>₹@market.Price.ToString("0.##")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+    }
+</section>
+
+@if (Model.Selected != null && Model.HasWeekData)
+{
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+    <script>
+        (() => {
+            const data = @Html.Raw(Model.ChartJson);
+            const canvas = document.getElementById("pricePulseChart");
+
+            if (!canvas || !data || !data.labels || !data.sets) return;
+
+            const datasets = data.sets.map((series, index) => {
+                const hue = (index * 67) % 360;
+
+                return {
+                    label: series.label,
+                    data: series.data,
+                    borderColor: `hsl(${hue}, 65%, 42%)`,
+                    backgroundColor: `hsla(${hue}, 65%, 42%, 0.12)`,
+                    borderWidth: 2,
+                    pointRadius: 3,
+                    pointHoverRadius: 6,
+                    tension: 0.3,
+                    spanGaps: false,
+                    fill: false
+                };
+            });
+
+            new Chart(canvas, {
+                type: "line",
+                data: {
+                    labels: data.labels,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        intersect: false,
+                        mode: "index"
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            title: {
+                                display: true,
+                                text: "Price (₹ per kg)"
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: "Date"
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: "bottom"
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function (context) {
+                                    const value = context.raw;
+                                    return value == null
+                                        ? context.dataset.label + ": No record"
+                                        : context.dataset.label + ": ₹" + value + " / kg";
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        })();
+    </script>
+}

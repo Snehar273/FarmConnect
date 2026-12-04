@@ -1,0 +1,113 @@
+/* ===== M4: AI Market Advisor and Help Assistant (uses the Harvest Earth variables) ===== */
+@keyframes ai-up{from{opacity:0;transform:translateY(16px)}}
+@keyframes ai-pop{0%{opacity:0;transform:scale(.6)}70%{transform:scale(1.06)}100%{opacity:1;transform:none}}
+@keyframes ai-spin{to{transform:rotate(360deg)}}
+@keyframes ai-bob{50%{transform:translateY(-8px)}}
+@keyframes ai-drive{from{left:-12%}to{left:104%}}
+@keyframes ai-flow{to{background-position:28px 0}}
+@keyframes ai-shine{from{background-position:-80% 0}to{background-position:220% 0}}
+@keyframes ai-dot{40%{transform:translateY(-6px);opacity:1}}
+
+.ai-form{margin-top:1rem}
+.ai-step{display:flex;align-items:center;gap:.7rem;margin:.4rem 0 .7rem}.ai-step h3{margin:0;font-size:1.5rem}
+.ai-n{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:linear-gradient(135deg,var(--p),var(--p2));color:var(--on-p)}
+.ai-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:12px;margin-bottom:1.2rem}
+.ai-tile{position:relative;margin:0;cursor:pointer;text-align:center;background:var(--bg);border:2px solid var(--line);border-radius:20px;padding:.8rem .4rem;transition:transform .3s,border-color .3s,background .3s,box-shadow .3s}
+.ai-tile input,.ai-places input{position:absolute;opacity:0;width:1px;height:1px}
+.ai-tile .e{display:block;font-size:2.6rem;line-height:1.2;transition:transform .4s}
+.ai-tile b{display:block;font-size:.82rem;color:var(--text)}
+.ai-tile:hover{transform:translateY(-5px);border-color:var(--p2)}.ai-tile:hover .e{transform:scale(1.15) rotate(-6deg)}
+.ai-tile:has(input:checked){border-color:var(--amber);background:color-mix(in srgb,var(--amber) 20%,var(--card));box-shadow:var(--sh);transform:translateY(-5px)}
+.ai-tile:has(input:checked) .e{animation:ai-bob 1.8s ease-in-out infinite}
+.ai-tile:has(input:focus-visible),.ai-places label:has(input:focus-visible){outline:3px solid var(--amber);outline-offset:2px}
+.ai-two{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem}
+.ai-qty{display:flex;gap:10px;align-items:center}
+.ai-qty button{width:52px;height:52px;flex:none;border-radius:50%;border:0;background:var(--soft);color:var(--p2);font-size:1.6rem;cursor:pointer;transition:transform .2s,background .3s}
+.ai-qty button:hover{background:var(--p);color:var(--on-p)}.ai-qty button:active{transform:scale(.88)}
+.ai-qty input{min-width:0;flex:1;text-align:center;font-family:'Cormorant Garamond',serif;font-size:2.4rem;font-weight:700;color:var(--text);background:var(--bg);border:2px solid var(--line);border-radius:16px}
+button.qchip{cursor:pointer}
+.ai-places{display:flex;flex-wrap:wrap;gap:10px}
+.ai-places label{margin:0;cursor:pointer}
+.ai-places span{display:inline-block;padding:.65rem 1.1rem;border-radius:999px;border:2px solid var(--line);background:var(--bg);color:var(--text);font-weight:600;font-size:.9rem;transition:.3s}
+.ai-places span:hover{transform:translateY(-3px)}
+.ai-places input:checked+span{background:var(--p);border-color:var(--p);color:var(--on-p)}
+.ai-go{display:block;width:100%;margin-top:1.4rem;padding:1.1rem;font-size:1rem;background:linear-gradient(110deg,var(--p) 40%,var(--p2) 50%,var(--p) 60%);background-size:200% 100%;animation:ai-shine 3.5s linear infinite}
+
+.ai-load{margin-top:1.2rem;text-align:center;color:var(--mute)}
+.ai-road{position:relative;height:56px;overflow:hidden;border-bottom:4px dashed var(--amber)}
+.ai-road span{position:absolute;bottom:0;font-size:2.4rem;transform:scaleX(-1);animation:ai-drive 1.8s linear infinite}
+
+.ai-result{scroll-margin-top:90px;margin-top:1.6rem}
+.ai-win{position:relative;overflow:hidden;isolation:isolate;display:grid;grid-template-columns:1.3fr 1fr;gap:1.5rem;align-items:center;padding:2rem;border-radius:28px;background:linear-gradient(120deg,#143726,#3F7653);color:#fff;box-shadow:var(--sh)}
+.ai-rays{position:absolute;z-index:-1;width:520px;height:520px;right:-180px;top:-230px;border-radius:50%;background:repeating-conic-gradient(rgba(231,166,66,.35) 0 8deg,transparent 8deg 20deg);animation:ai-spin 40s linear infinite}
+.ai-badge{display:inline-block;font-size:.7rem;font-weight:700;letter-spacing:.1em;background:#E7A642;color:#1b2a20;padding:.35rem .8rem;border-radius:999px}
+.ai-win h2{font-size:clamp(2.4rem,6vw,4rem);margin:.5rem 0;color:#fff;animation:ai-pop .7s .2s both}
+.ai-price b{font-family:'Cormorant Garamond',serif;font-size:3.4rem;line-height:1;color:#ffd88f}.ai-price small{display:block;opacity:.85}
+.ai-trend{display:inline-flex;gap:.35rem;align-items:center;margin-top:.5rem;padding:.3rem .8rem;border-radius:999px;font-size:.82rem;font-weight:700;background:var(--soft);color:var(--text)}
+.ai-trend i{font-style:normal;display:inline-block;animation:ai-bob 1.6s ease-in-out infinite}
+.ai-trend.t-Increasing{background:#d5ecd9;color:#1f5c36}.ai-trend.t-Decreasing{background:#f6ddd3;color:#9a3f1f}
+.ai-when{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(8px);border-radius:22px;padding:1.3rem;text-align:center;animation:ai-up .7s .4s both}
+.ai-cal{display:block;font-size:2.8rem;animation:ai-bob 3s ease-in-out infinite}
+.ai-when small{letter-spacing:.14em;font-size:.68rem;opacity:.8}.ai-when b{display:block;font-family:'Cormorant Garamond',serif;font-size:1.9rem;line-height:1.15}.ai-when p{font-size:.82rem;margin:.4rem 0 0;opacity:.9}
+
+.ai-flow{display:grid;grid-template-columns:1fr 70px 1fr 70px 1fr;align-items:center;margin-top:1.2rem}
+.ai-box{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:1.2rem;text-align:center;box-shadow:var(--sh);transition:transform .3s}
+.ai-box:hover{transform:translateY(-6px)}
+.ai-box span{display:block;font-size:2.4rem;animation:ai-bob 3.5s ease-in-out infinite}
+.ai-box small{display:block;color:var(--mute);font-size:.76rem}
+.ai-box b{display:block;font-family:'Cormorant Garamond',serif;font-size:2.4rem;line-height:1.15;color:var(--text)}
+.ai-box.warn{border-color:var(--terra)}.ai-box.good{border-color:var(--p2);background:color-mix(in srgb,var(--p2) 14%,var(--card))}
+.ai-pipe{position:relative;height:36px;display:grid;place-items:center}
+.ai-pipe i{position:absolute;left:0;right:0;height:6px;background:repeating-linear-gradient(90deg,var(--amber) 0 14px,transparent 14px 28px);animation:ai-flow .9s linear infinite}
+.ai-pipe em{position:relative;font-style:normal;font-weight:700;font-size:1.3rem;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:2px solid var(--amber)}
+.ai-note{text-align:center;color:var(--mute);font-size:.8rem;margin:.6rem 0 0}
+
+.ai-why{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:.8rem 0}
+.ai-why>div{display:flex;gap:.7rem;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:.7rem .8rem;animation:ai-up .6s calc(var(--i)*.15s + .4s) both}
+.ai-why span{font-size:1.8rem}.ai-why p{margin:0;font-size:.86rem}
+.ai-warn{margin-top:.5rem;padding:.55rem .8rem;border-radius:12px;font-size:.82rem;background:color-mix(in srgb,var(--amber) 22%,transparent);border-left:4px solid var(--amber)}
+.ai-conf{text-align:center}.ai-conf .gauge{display:block;margin:.6rem auto}.ai-conf.c-Medium .fg{stroke:var(--amber)}.ai-conf.c-Low .fg{stroke:var(--terra)}
+
+.ai-ranks,.ai-saved{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.ai-saved{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+.ai-rank,.ai-card{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:1.2rem;box-shadow:var(--sh)}
+.ai-rank.top{border-color:var(--amber);background:color-mix(in srgb,var(--amber) 10%,var(--card))}
+.ai-medal{float:right;font-size:2.4rem;animation:ai-bob 3s ease-in-out infinite}
+.ai-rank h3{font-size:1.7rem;margin:0}
+.ai-facts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ai-facts div{background:var(--soft);border-radius:12px;padding:.45rem .6rem}.ai-facts small{display:block;font-size:.66rem;color:var(--mute)}
+.ai-big{font-family:'Cormorant Garamond',serif;font-size:2.2rem;font-weight:700;color:var(--p2)}.ai-big small{font-family:Inter,sans-serif;font-size:.7rem;font-weight:400;color:var(--mute);margin-left:.4rem}
+.ai-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:1.4rem 0}
+.ai-dlg{border:1px solid var(--line);border-radius:26px;background:var(--card);color:var(--text);padding:1.8rem;text-align:center;max-width:min(92vw,420px);box-shadow:0 30px 70px rgba(0,0,0,.35)}
+.ai-dlg[open]{animation:ai-pop .4s both}.ai-dlg::backdrop{background:rgba(10,25,17,.6);backdrop-filter:blur(4px)}
+.ai-dlg-e{font-size:3.2rem;display:inline-block;animation:ai-bob 2s ease-in-out infinite}
+
+.ai-how{display:flex;gap:1rem;justify-content:center;align-items:center;flex-wrap:wrap;margin:2rem 0}
+.ai-how div{width:150px;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:1rem;box-shadow:var(--sh)}
+.ai-how span{display:block;font-size:2.8rem;animation:ai-bob 3s ease-in-out infinite}.ai-how div:nth-of-type(2) span{animation-delay:-1s}.ai-how div:nth-of-type(3) span{animation-delay:-2s}
+.ai-how i{font-style:normal;font-size:1.6rem;color:var(--amber)}
+
+/* help assistant */
+.ai-topics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:1rem 0}
+.ai-topic{cursor:pointer;background:var(--card);border:2px solid var(--line);border-radius:20px;padding:1rem .5rem;color:var(--text);box-shadow:var(--sh)}
+.ai-topic.reveal.in:hover{transform:translateY(-6px);border-color:var(--amber)}
+.ai-topic span{display:block;font-size:2.4rem;animation:ai-bob 3.4s ease-in-out infinite}
+.ai-chat{max-width:820px;margin:0 auto}
+.ai-msgs{height:420px;overflow-y:auto;display:flex;flex-direction:column;gap:.8rem;padding:.3rem;margin-bottom:.8rem}
+.ai-msg{display:flex;gap:.6rem;align-items:flex-end;animation:ai-up .4s both}
+.ai-msg.me{flex-direction:row-reverse}
+.ai-msg .av{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--soft);font-size:1.3rem}
+.ai-msg .bb{max-width:78%;padding:.75rem 1rem;border-radius:20px 20px 20px 6px;background:var(--soft);white-space:pre-line;overflow-wrap:anywhere}
+.ai-msg.me .bb{background:var(--p);color:var(--on-p);border-radius:20px 20px 6px 20px}
+.ai-msg.miss .bb{background:color-mix(in srgb,var(--amber) 26%,var(--card));border:1px solid var(--amber)}
+.ai-src{display:flex;flex-wrap:wrap;gap:6px;margin-top:.5rem}
+.ai-src span{font-size:.68rem;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:.15rem .6rem}
+.ai-dots i{display:inline-block;width:8px;height:8px;margin:0 2px;border-radius:50%;background:var(--p2);opacity:.4;animation:ai-dot 1s infinite}.ai-dots i:nth-child(2){animation-delay:.15s}.ai-dots i:nth-child(3){animation-delay:.3s}
+.ai-ask{display:flex;gap:10px;margin-bottom:.5rem}.ai-ask input{flex:1;min-width:0}
+
+@media(max-width:800px){
+.ai-two,.ai-win{grid-template-columns:1fr}.ai-win{padding:1.4rem}
+.ai-flow{grid-template-columns:1fr;gap:4px}.ai-pipe i{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+.ai-form *,.ai-result *,.ai-how *,.ai-topics *,.ai-chat *,.ai-load *,.ai-dlg,.ai-dlg *{animation:none!important}
+}
