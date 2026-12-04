@@ -49,6 +49,7 @@
         "System" => "⚙️",
         "Profile" => "👤",
         "Dashboard" => "🌾",
+        "Ai" => "🤖",
         _ => "🌿"
     };
 
@@ -65,6 +66,7 @@
         "System" => "Feature switches, settings status and the audit trail.",
         "Profile" => "Your details, privacy and password.",
         "Dashboard" => "Here is what is happening today.",
+        "Ai" => "Smart help from real records, in simple pictures.",
         _ => "Fresh from the farm, fair for everyone."
     };
 
@@ -209,6 +211,14 @@
                         </a>
                     </li>
 
+                    <li class="nav-item">
+                        <a class="nav-link @A("Spending")" 
+                            asp-controller="Spending" 
+                            asp-action="Index">
+                                Spending
+                        </a>
+                    </li>
+
                     @if (bidOn)
                     {
                         <li class="nav-item">
@@ -275,6 +285,9 @@
                         How it works
                     </a>
                 </li>
+
+                @if (User.IsInRole("Farmer")) { <li class="nav-item"><a class="nav-link @(ctl == "Ai" && (string)ViewContext.RouteData.Values["action"] == "MarketAdvisor" ? "active" : "")" asp-controller="Ai" asp-action="MarketAdvisor">AI Advisor</a></li> }
+                @if (auth) { <li class="nav-item"><a class="nav-link @(ctl == "Ai" && (string)ViewContext.RouteData.Values["action"] == "Help" ? "active" : "")" asp-controller="Ai" asp-action="Help">Help</a></li> }
 
                 <li class="nav-ind" aria-hidden="true"></li>
 
@@ -479,6 +492,7 @@
             {
                 <a asp-controller="Orders" asp-action="Index">My orders</a>
                 <a asp-controller="Dashboard" asp-action="Index">Dashboard</a>
+                <a asp-controller="Spending" asp-action="Index">My Spending</a>
             }
             else if (User.IsInRole("Admin"))
             {

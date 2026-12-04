@@ -64,10 +64,12 @@ builder.Services.AddHostedService<OutboxProcessor>();
 builder.Services.Configure<HostOptions>(o => o.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
 builder.Services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(1));   //m3
 builder.Services.AddScoped<IEventHandler, OrderAcceptedHandler>();
+builder.AddFarmConnectAi();
 
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
     await DbSeeder.InitAsync(scope.ServiceProvider, app.Configuration);
+    await app.InitFarmConnectAiAsync();
 
 if (!app.Environment.IsDevelopment()) { app.UseExceptionHandler("/Home/Error"); app.UseHsts(); }
 app.UseHttpsRedirection();

@@ -1,0 +1,33 @@
+@{
+ViewData["Title"] = "Help Assistant";
+var topics = new[] {
+("🧺", "List produce", "How do I create a produce listing?"),
+("⚖️", "Minimum order", "What is the minimum order quantity?"),
+("🛒", "Place order", "How do I place an order?"),
+("🔨", "Bidding", "How does bidding work?"),
+("🚚", "Delivery", "How can I check my logistics booking?"),
+("✨", "AI advice", "How does the AI market recommendation work?")
+};
+}
+<link rel="stylesheet" href="~/css/ai.css" asp-append-version="true" />
+
+<div class="ai-topics">
+    @for (var i = 0; i < topics.Length; i++)
+    {
+        <button type="button" class="ai-topic reveal" data-ask-q="@topics[i].Item3"><span>@topics[i].Item1</span><b>@topics[i].Item2</b></button>
+    }
+</div>
+
+<section class="panel ai-chat reveal" data-chat data-url="@Url.Action("Ask", "Ai")" aria-label="Help chat">
+    <div class="ai-msgs" data-msgs aria-live="polite">
+        <div class="ai-msg bot"><span class="av">🤖</span><div class="bb">Vanakkam! 🙏 Tap a picture above or type your question.</div></div>
+    </div>
+    <form data-chat-form class="ai-ask">
+        @Html.AntiForgeryToken()
+        <input type="text" class="form-control" maxlength="300" placeholder="Ask about listing, orders, delivery…" aria-label="Your question" autocomplete="off" />
+        <button type="submit" class="btn-fc">SEND ➤</button>
+    </form>
+    <p class="cap text-center m-0">Do not type private details.</p>
+</section>
+
+@section Scripts { <script src="~/js/ai.js" asp-append-version="true"></script> }

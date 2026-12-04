@@ -1,4 +1,4 @@
-@model List<Listing>
+ @model List<Listing>
 @functions {
   static string Qs(IQueryCollection q, string set, string val)
   {
@@ -56,7 +56,7 @@
       <div class="chips m-0">
         @foreach (var p in produceList.Take(8)) { <a class="chip" style="@(p.ProduceId == (int?)ViewBag.PulseId ? "background:var(--p);color:var(--on-p)" : "")" data-swap href="@Qs(r, "pulse", p.ProduceId.ToString())">@p.Emoji @p.Name</a> }
       </div>
-      @if (hasPulse && (bool)ViewBag.PulseSample) { <span class="pill-sample">SAMPLE DATA — not live prices</span> }
+      @* @if (hasPulse && (bool)ViewBag.PulseSample) { <span class="pill-sample">SAMPLE DATA — not live prices</span> } *@
     </div>
     @if (hasPulse)
     {
@@ -81,4 +81,4 @@
     };
     window.fcRender();
   </script>
-}
+} 

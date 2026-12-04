@@ -1,0 +1,52 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FarmConnect", "FarmConnect\FarmConnect.csproj", "{2C490668-AC06-4AC4-9B6C-7A4070E54518}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FarmConnect.Tests", "FarmConnect.Tests\FarmConnect.Tests.csproj", "{1CB50364-0780-4545-8BBC-B2886B23B48F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FarmConnect.Shared", "FarmConnect.Shared\FarmConnect.Shared.csproj", "{7A316F5A-4217-4010-8045-47A29D7006C5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FarmConnect.FarmerAPI", "FarmConnect.FarmerAPI\FarmConnect.FarmerAPI.csproj", "{BA26F966-28C1-4F6B-B98D-8B2EEA4821D5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FarmConnect.ProduceAPI", "FarmConnect.ProduceAPI\FarmConnect.ProduceAPI.csproj", "{F632AE83-028B-4183-AB23-4BA5ADC2D556}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FarmConnect.OrderAPI", "FarmConnect.OrderAPI\FarmConnect.OrderAPI.csproj", "{DBEF06C9-AEC2-47D3-84B3-AE5393F8832F}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{2C490668-AC06-4AC4-9B6C-7A4070E54518}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2C490668-AC06-4AC4-9B6C-7A4070E54518}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2C490668-AC06-4AC4-9B6C-7A4070E54518}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2C490668-AC06-4AC4-9B6C-7A4070E54518}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1CB50364-0780-4545-8BBC-B2886B23B48F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1CB50364-0780-4545-8BBC-B2886B23B48F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1CB50364-0780-4545-8BBC-B2886B23B48F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1CB50364-0780-4545-8BBC-B2886B23B48F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7A316F5A-4217-4010-8045-47A29D7006C5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7A316F5A-4217-4010-8045-47A29D7006C5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7A316F5A-4217-4010-8045-47A29D7006C5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7A316F5A-4217-4010-8045-47A29D7006C5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{BA26F966-28C1-4F6B-B98D-8B2EEA4821D5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BA26F966-28C1-4F6B-B98D-8B2EEA4821D5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BA26F966-28C1-4F6B-B98D-8B2EEA4821D5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BA26F966-28C1-4F6B-B98D-8B2EEA4821D5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F632AE83-028B-4183-AB23-4BA5ADC2D556}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F632AE83-028B-4183-AB23-4BA5ADC2D556}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F632AE83-028B-4183-AB23-4BA5ADC2D556}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F632AE83-028B-4183-AB23-4BA5ADC2D556}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DBEF06C9-AEC2-47D3-84B3-AE5393F8832F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DBEF06C9-AEC2-47D3-84B3-AE5393F8832F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DBEF06C9-AEC2-47D3-84B3-AE5393F8832F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DBEF06C9-AEC2-47D3-84B3-AE5393F8832F}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
