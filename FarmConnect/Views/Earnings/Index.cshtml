@@ -25,7 +25,7 @@
 <div class="pills reveal">
   @foreach (var p in new[] { "daily", "weekly", "monthly" }) { <a class="@(Model.Period == p ? "on" : "")" asp-action="Index" asp-route-period="@p">@(char.ToUpper(p[0]) + p.Substring(1))</a> }
   <form method="get" class="d-inline-flex gap-2 align-items-center"><input type="hidden" name="period" value="custom" />
-    <input type="date" name="fromDate" class="form-control form-control-sm" value="@Model.From.ToString("yyyy-MM-dd")" /><input type="date" name="toDate" class="form-control form-control-sm" value="@Model.To.ToString("yyyy-MM-dd")" /><button class="btn-sm-fc">Custom range</button></form>
+    <input type="date" name="fromDate" class="form-control form-control-sm" value="@Model.From.ToString("yyyy-MM-dd")" /><input type="date" name="toDate" class="form-control form-control-sm" value="@Model.To.ToString("yyyy-MM-dd")" /><button class="btn-sm-fc">Search</button></form>
 </div>
 <p class="small text-muted">Completed orders from @Model.From.ToString("dd MMM yyyy") to @Model.To.ToString("dd MMM yyyy"). Pending, rejected and cancelled orders are never counted.</p>
 
